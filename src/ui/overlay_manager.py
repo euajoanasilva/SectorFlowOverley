@@ -38,6 +38,11 @@ from src.widget.url.network_share import (
 from src.widget.url.url_server_widget import UrlServerWidget
 from src.widget.radar.radar_widget import RadarWidget
 from src.ui.config_migration import migrate_saved_config
+from src.ui.layout_transfer import (
+    build_layout_export,
+    merge_widgets,
+    parse_layout_export,
+)
 from src.widget.base.units import (
     normalize_length_unit,
     normalize_speed_unit,
@@ -264,6 +269,69 @@ class OverlayManager(QObject):
         profiles.pop(profile_id, None)
         self.save_config()
         self.profile_changed.emit(self.active_profile_id)
+
+    def export_layout(self) -> dict[str, Any]:
+        """Layout do perfil ativo, pronto para virar arquivo padrão.
+
+        Posição, tamanho, fundo, cores e opções viajam; caminho local,
+        chave sensível e o compartilhamento de rede ligado, não (ver
+        ``layout_transfer``). Não altera nada na config salva.
+        """
+        self._sync_active_profile()
+        profile = self.config_data.get("profiles", {}).get(
+            self.active_profile_id, {}
+        )
+        name = (
+            str(profile.get("name", ""))
+            if isinstance(profile, dict)
+            else ""
+        )
+        return build_layout_export(self.config_data, name)
+
+    def import_layout(self, data: Any) -> str:
+        """Importa um layout como perfil NOVO e devolve o id dele.
+
+        Nenhum perfil existente é apagado ou sobrescrito: quem importa
+        pode voltar ao perfil anterior no combo. O que faltar no
+        arquivo (widget novo, por exemplo) nasce do padrão de fábrica.
+        Tema e unidades do arquivo passam a valer quando o chamador
+        troca para o perfil importado.
+        """
+        layout = parse_layout_export(data)
+        defaults = self.config_data.get("defaults")
+        base = (
+            defaults
+            if isinstance(defaults, dict) and defaults
+            else self.config_data.get("widgets", {})
+        )
+        widgets = merge_widgets(base, layout["widgets"])
+        name = str(layout.get("name") or "Importado")
+        base_id = (
+            re.sub(r"[^a-z0-9]+", "_", name.casefold()).strip("_")
+            or "importado"
+        )
+        profiles = self.config_data.setdefault("profiles", {})
+        profile_id = base_id
+        suffix = 2
+        while profile_id in profiles:
+            profile_id = f"{base_id}_{suffix}"
+            suffix += 1
+        self._sync_active_profile()
+        profile: dict[str, Any] = {
+            "name": name,
+            "mode": "standard",
+            "widgets": widgets,
+        }
+        baseline = layout.get("theme_baseline")
+        if isinstance(baseline, dict) and baseline:
+            profile["theme_baseline"] = deepcopy(baseline)
+        profiles[profile_id] = profile
+        if layout.get("theme"):
+            self.config_data["theme"] = layout["theme"]
+        if isinstance(layout.get("units"), dict) and layout["units"]:
+            self.config_data["units"] = deepcopy(layout["units"])
+        self.save_config()
+        return profile_id
 
     def switch_profile(self, profile_id: str) -> None:
         profiles = self.config_data.get("profiles", {})

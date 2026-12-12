@@ -999,5 +999,15 @@
   "Comprimento do carro": "Longueur de la voiture",
   "Aviso de proximidade": "Alerte de proximité",
   "Aviso crítico": "Alerte critique",
-  "Unidade usada em todo o overlay. Cada widget pode mudar a sua no próprio editor depois.": "Unité utilisée dans tout l'overlay. Chaque widget peut changer la sienne dans son éditeur ensuite."
+  "Unidade usada em todo o overlay. Cada widget pode mudar a sua no próprio editor depois.": "Unité utilisée dans tout l'overlay. Chaque widget peut changer la sienne dans son éditeur ensuite.",
+  "Exportar padrão": "Exporter par défaut",
+  "Importar padrão": "Importer par défaut",
+  "Salva posição, tamanho, fundo, cores e opções do perfil atual num arquivo. Colocando esse arquivo ao lado do programa (ou em src/config antes de gerar o instalador), quem abrir o SectorFlow pela primeira vez já nasce com esse layout.": "Enregistre la position, la taille, le fond, les couleurs et les options du profil actuel dans un fichier. En plaçant ce fichier à côté du programme (ou dans src/config avant de générer l'installateur), toute personne ouvrant SectorFlow pour la première fois démarrera avec cette disposition.",
+  "Importa um arquivo de layout como perfil novo, sem apagar nem sobrescrever os perfis que já existem.": "Importe un fichier de disposition comme nouveau profil, sans supprimer ni écraser les profils existants.",
+  "Exportar padrão para novos usuários": "Exporter par défaut pour les nouveaux utilisateurs",
+  "Layout do SectorFlow (*.json)": "Disposition SectorFlow (*.json)",
+  "Erro ao exportar padrão": "Erreur lors de l'export par défaut",
+  "Layout salvo em {path}. Para um usuário novo já abrir com esse layout, coloque o arquivo ao lado do programa com o nome {filename} (no instalador, ele entra junto se estiver em src/config na hora de gerar). Quem já usa o programa pode importar pelo botão Importar padrão, sem perder o perfil atual.": "Disposition enregistrée dans {path}. Pour qu'un nouvel utilisateur ouvre déjà avec cette disposition, placez le fichier à côté du programme sous le nom {filename} (dans l'installateur, il est inclus s'il se trouve dans src/config lors de la génération). Les utilisateurs actuels peuvent l'importer avec le bouton Importer par défaut, sans perdre leur profil actuel.",
+  "Erro ao importar padrão": "Erreur lors de l'import par défaut",
+  "O arquivo não é um layout do SectorFlow.": "Le fichier n'est pas une disposition SectorFlow."
 }

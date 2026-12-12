@@ -999,5 +999,15 @@
   "Comprimento do carro": "차량 길이",
   "Aviso de proximidade": "근접 경고",
   "Aviso crítico": "위험 경고",
-  "Unidade usada em todo o overlay. Cada widget pode mudar a sua no próprio editor depois.": "오버레이 전체에 사용되는 단위입니다. 각 위젯은 이후 편집기에서 자체 단위를 바꿀 수 있습니다."
+  "Unidade usada em todo o overlay. Cada widget pode mudar a sua no próprio editor depois.": "오버레이 전체에 사용되는 단위입니다. 각 위젯은 이후 편집기에서 자체 단위를 바꿀 수 있습니다.",
+  "Exportar padrão": "기본값 내보내기",
+  "Importar padrão": "기본값 가져오기",
+  "Salva posição, tamanho, fundo, cores e opções do perfil atual num arquivo. Colocando esse arquivo ao lado do programa (ou em src/config antes de gerar o instalador), quem abrir o SectorFlow pela primeira vez já nasce com esse layout.": "현재 프로필의 위치, 크기, 배경, 색상과 옵션을 파일에 저장합니다. 그 파일을 프로그램 옆에 두거나(설치 프로그램을 만들기 전에 src/config에 넣으면) SectorFlow를 처음 여는 사람은 이 레이아웃으로 시작합니다.",
+  "Importa um arquivo de layout como perfil novo, sem apagar nem sobrescrever os perfis que já existem.": "기존 프로필을 삭제하거나 덮어쓰지 않고 레이아웃 파일을 새 프로필로 가져옵니다.",
+  "Exportar padrão para novos usuários": "새 사용자를 위한 기본값 내보내기",
+  "Layout do SectorFlow (*.json)": "SectorFlow 레이아웃 (*.json)",
+  "Erro ao exportar padrão": "기본값 내보내기 오류",
+  "Layout salvo em {path}. Para um usuário novo já abrir com esse layout, coloque o arquivo ao lado do programa com o nome {filename} (no instalador, ele entra junto se estiver em src/config na hora de gerar). Quem já usa o programa pode importar pelo botão Importar padrão, sem perder o perfil atual.": "레이아웃이 {path}에 저장되었습니다. 새 사용자가 이 레이아웃으로 열게 하려면 파일을 {filename} 이름으로 프로그램 옆에 두세요(설치 프로그램에는 생성 시 src/config에 있으면 함께 포함됩니다). 기존 사용자는 기본값 가져오기 버튼으로 현재 프로필을 잃지 않고 가져올 수 있습니다.",
+  "Erro ao importar padrão": "기본값 가져오기 오류",
+  "O arquivo não é um layout do SectorFlow.": "이 파일은 SectorFlow 레이아웃이 아닙니다."
 }

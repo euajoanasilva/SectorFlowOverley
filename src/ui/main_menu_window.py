@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QDialog,
+    QFileDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -29,6 +30,8 @@ from PySide6.QtWidgets import (
 from src.ui.flow_layout import FlowLayout
 from src.widget.base.editor_layout import fit_window_to_screen
 from src.ui.layout_logic import columns_for_width
+from src.ui.config_io import atomic_write_json, read_json_object
+from src.ui.layout_transfer import DEFAULT_LAYOUT_FILENAMES
 from src.ui.menu_row import MenuRow
 from src.ui.performance import normalize_fps
 from src.ui.presets import preset_items, preset_theme, preset_widget_states
@@ -470,10 +473,27 @@ class MainMenuWindow(QMainWindow):
         self.rename_profile_button.clicked.connect(self._rename_profile)
         self.delete_profile_button = QPushButton("Excluir")
         self.delete_profile_button.clicked.connect(self._delete_profile)
+        self.export_layout_button = QPushButton("Exportar padrão")
+        self.export_layout_button.setToolTip(
+            "Salva posição, tamanho, fundo, cores e opções do perfil "
+            "atual num arquivo. Colocando esse arquivo ao lado do "
+            "programa (ou em src/config antes de gerar o instalador), "
+            "quem abrir o SectorFlow pela primeira vez já nasce com "
+            "esse layout."
+        )
+        self.export_layout_button.clicked.connect(self._export_layout)
+        self.import_layout_button = QPushButton("Importar padrão")
+        self.import_layout_button.setToolTip(
+            "Importa um arquivo de layout como perfil novo, sem apagar "
+            "nem sobrescrever os perfis que já existem."
+        )
+        self.import_layout_button.clicked.connect(self._import_layout)
         for button in (
             self.add_profile_button,
             self.rename_profile_button,
             self.delete_profile_button,
+            self.export_layout_button,
+            self.import_layout_button,
         ):
             button.setObjectName("toolbarButton")
             profile_controls.addWidget(
@@ -783,6 +803,65 @@ class MainMenuWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.critical(self, tr("Erro ao excluir perfil"), str(exc))
 
+    def _export_layout(self) -> None:
+        path, _filter = QFileDialog.getSaveFileName(
+            self,
+            tr("Exportar padrão para novos usuários"),
+            DEFAULT_LAYOUT_FILENAMES[0],
+            tr("Layout do SectorFlow (*.json)"),
+        )
+        if not path:
+            return
+        try:
+            atomic_write_json(path, self.overlay_manager.export_layout())
+        except Exception as exc:
+            QMessageBox.critical(
+                self, tr("Erro ao exportar padrão"), str(exc)
+            )
+            return
+        QMessageBox.information(
+            self,
+            tr("Exportar padrão para novos usuários"),
+            tr(
+                "Layout salvo em {path}. Para um usuário novo já abrir "
+                "com esse layout, coloque o arquivo ao lado do programa "
+                "com o nome {filename} (no instalador, ele entra junto "
+                "se estiver em src/config na hora de gerar). Quem já "
+                "usa o programa pode importar pelo botão Importar "
+                "padrão, sem perder o perfil atual."
+            ).format(path=path, filename=DEFAULT_LAYOUT_FILENAMES[0]),
+        )
+
+    def _import_layout(self) -> None:
+        path, _filter = QFileDialog.getOpenFileName(
+            self,
+            tr("Importar padrão"),
+            "",
+            tr("Layout do SectorFlow (*.json)"),
+        )
+        if not path:
+            return
+        data = read_json_object(path)
+        if data is None:
+            QMessageBox.critical(
+                self,
+                tr("Erro ao importar padrão"),
+                tr("O arquivo não é um layout do SectorFlow."),
+            )
+            return
+        try:
+            profile_id = self.overlay_manager.import_layout(data)
+        except Exception as exc:
+            QMessageBox.critical(
+                self, tr("Erro ao importar padrão"), str(exc)
+            )
+            return
+        # Mostra o layout importado na hora; o perfil anterior continua
+        # na lista, intacto, para voltar quando quiser.
+        self._reload_profiles(profile_id)
+        self.overlay_manager.switch_profile(profile_id)
+        self._update_profile_buttons()
+
     def _update_profile_buttons(self) -> None:
         if not hasattr(self, "delete_profile_button"):
             return
@@ -804,6 +883,15 @@ class MainMenuWindow(QMainWindow):
                 theme_combo.blockSignals(True)
                 theme_combo.setCurrentIndex(index)
                 theme_combo.blockSignals(False)
+        # Unidades importadas com um layout valem no combo também.
+        units = self.overlay_manager.config_data.get("units", {})
+        if isinstance(units, dict):
+            for kind, combo in getattr(self, "unit_combos", {}).items():
+                index = combo.findData(str(units.get(kind, "")))
+                if index >= 0 and index != combo.currentIndex():
+                    combo.blockSignals(True)
+                    combo.setCurrentIndex(index)
+                    combo.blockSignals(False)
         configs = self.overlay_manager.config_data.get("widgets", {})
         for widget_id, row in self.rows.items():
             row.set_enabled_state(

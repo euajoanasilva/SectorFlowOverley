@@ -999,5 +999,15 @@
   "Comprimento do carro": "Długość auta",
   "Aviso de proximidade": "Ostrzeżenie o bliskości",
   "Aviso crítico": "Ostrzeżenie krytyczne",
-  "Unidade usada em todo o overlay. Cada widget pode mudar a sua no próprio editor depois.": "Jednostka używana w całym overlayu. Każdy widget może później zmienić własną w swoim edytorze."
+  "Unidade usada em todo o overlay. Cada widget pode mudar a sua no próprio editor depois.": "Jednostka używana w całym overlayu. Każdy widget może później zmienić własną w swoim edytorze.",
+  "Exportar padrão": "Eksportuj domyślny",
+  "Importar padrão": "Importuj domyślny",
+  "Salva posição, tamanho, fundo, cores e opções do perfil atual num arquivo. Colocando esse arquivo ao lado do programa (ou em src/config antes de gerar o instalador), quem abrir o SectorFlow pela primeira vez já nasce com esse layout.": "Zapisuje pozycję, rozmiar, tło, kolory i opcje bieżącego profilu do pliku. Umieszczenie tego pliku obok programu (lub w src/config przed utworzeniem instalatora) sprawi, że każdy, kto otworzy SectorFlow po raz pierwszy, zacznie z tym układem.",
+  "Importa um arquivo de layout como perfil novo, sem apagar nem sobrescrever os perfis que já existem.": "Importuje plik układu jako nowy profil, bez usuwania ani nadpisywania istniejących profili.",
+  "Exportar padrão para novos usuários": "Eksportuj domyślny dla nowych użytkowników",
+  "Layout do SectorFlow (*.json)": "Układ SectorFlow (*.json)",
+  "Erro ao exportar padrão": "Błąd eksportu domyślnego",
+  "Layout salvo em {path}. Para um usuário novo já abrir com esse layout, coloque o arquivo ao lado do programa com o nome {filename} (no instalador, ele entra junto se estiver em src/config na hora de gerar). Quem já usa o programa pode importar pelo botão Importar padrão, sem perder o perfil atual.": "Układ zapisano w {path}. Aby nowy użytkownik otwierał program z tym układem, umieść plik obok programu pod nazwą {filename} (w instalatorze zostanie dołączony, jeśli podczas tworzenia będzie w src/config). Obecni użytkownicy mogą go zaimportować przyciskiem Importuj domyślny, bez utraty bieżącego profilu.",
+  "Erro ao importar padrão": "Błąd importu domyślnego",
+  "O arquivo não é um layout do SectorFlow.": "Plik nie jest układem SectorFlow."
 }

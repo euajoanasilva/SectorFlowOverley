@@ -1006,5 +1006,15 @@
   "Comprimento do carro": "Car length",
   "Aviso de proximidade": "Proximity warning",
   "Aviso crítico": "Critical warning",
-  "Unidade usada em todo o overlay. Cada widget pode mudar a sua no próprio editor depois.": "Unit used across the whole overlay. Each widget can change its own in its editor afterwards."
+  "Unidade usada em todo o overlay. Cada widget pode mudar a sua no próprio editor depois.": "Unit used across the whole overlay. Each widget can change its own in its editor afterwards.",
+  "Exportar padrão": "Export default",
+  "Importar padrão": "Import default",
+  "Salva posição, tamanho, fundo, cores e opções do perfil atual num arquivo. Colocando esse arquivo ao lado do programa (ou em src/config antes de gerar o instalador), quem abrir o SectorFlow pela primeira vez já nasce com esse layout.": "Saves the current profile's position, size, background, colors and options to a file. Placing that file next to the program (or in src/config before building the installer) makes anyone opening SectorFlow for the first time start with this layout.",
+  "Importa um arquivo de layout como perfil novo, sem apagar nem sobrescrever os perfis que já existem.": "Imports a layout file as a new profile, without deleting or overwriting existing profiles.",
+  "Exportar padrão para novos usuários": "Export default for new users",
+  "Layout do SectorFlow (*.json)": "SectorFlow layout (*.json)",
+  "Erro ao exportar padrão": "Error exporting default",
+  "Layout salvo em {path}. Para um usuário novo já abrir com esse layout, coloque o arquivo ao lado do programa com o nome {filename} (no instalador, ele entra junto se estiver em src/config na hora de gerar). Quem já usa o programa pode importar pelo botão Importar padrão, sem perder o perfil atual.": "Layout saved to {path}. For a new user to open with this layout, place the file next to the program named {filename} (in the installer, it is included if it is in src/config when building). Existing users can import it with the Import default button, without losing their current profile.",
+  "Erro ao importar padrão": "Error importing default",
+  "O arquivo não é um layout do SectorFlow.": "The file is not a SectorFlow layout."
 }

@@ -27,8 +27,27 @@ APPLICATION_LOGO = PROJECT_ROOT / "images" / "logo" / "Logo.png"
 FACTORY_CONFIG = PROJECT_ROOT / "src" / "config" / "widgets.json"
 
 
+def _default_layout_search_dirs() -> list[Path]:
+    """Onde o arquivo padrão para novos usuários pode acompanhar.
+
+    Ao lado do executável (portátil/instalado, arquivo colocado à mão)
+    e em ``src/config`` (empacotado no build, entra no instalador).
+    """
+    dirs = [PROJECT_ROOT / "src" / "config", PROJECT_ROOT]
+    if getattr(sys, "frozen", False):
+        dirs.insert(0, Path(sys.executable).resolve().parent)
+    return dirs
+
+
 def user_config_path() -> Path:
-    """Return a writable per-user config, seeded from factory defaults."""
+    """Return a writable per-user config, seeded from factory defaults.
+
+    Na primeira abertura (sem config salva), se um arquivo
+    ``padrao_novos_usuarios.json`` acompanhar o programa, o usuário
+    novo nasce com esse layout (posição, tamanho, fundo e opções);
+    sem ele, nasce com o padrão de fábrica. Config já existente nunca
+    é tocada.
+    """
     base = Path(
         os.environ.get("LOCALAPPDATA")
         or os.environ.get("APPDATA")
@@ -37,7 +56,31 @@ def user_config_path() -> Path:
     destination = base / "SectorFlow" / "widgets.json"
     if not destination.exists():
         destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(FACTORY_CONFIG, destination)
+        seeded = False
+        try:
+            import json
+
+            from src.ui.layout_transfer import (
+                apply_layout_to_factory,
+                load_default_layout,
+            )
+
+            layout = load_default_layout(_default_layout_search_dirs())
+            if layout is not None:
+                factory = json.loads(
+                    FACTORY_CONFIG.read_text(encoding="utf-8")
+                )
+                if isinstance(factory, dict):
+                    config = apply_layout_to_factory(factory, layout)
+                    destination.write_text(
+                        json.dumps(config, ensure_ascii=False, indent=2),
+                        encoding="utf-8",
+                    )
+                    seeded = True
+        except Exception:
+            seeded = False
+        if not seeded:
+            shutil.copy2(FACTORY_CONFIG, destination)
     return destination
 
 # =====================================================================

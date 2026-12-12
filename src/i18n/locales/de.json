@@ -999,5 +999,15 @@
   "Comprimento do carro": "Fahrzeuglänge",
   "Aviso de proximidade": "Näherungswarnung",
   "Aviso crítico": "Kritische Warnung",
-  "Unidade usada em todo o overlay. Cada widget pode mudar a sua no próprio editor depois.": "Einheit für das gesamte Overlay. Jedes Widget kann seine eigene später im Editor ändern."
+  "Unidade usada em todo o overlay. Cada widget pode mudar a sua no próprio editor depois.": "Einheit für das gesamte Overlay. Jedes Widget kann seine eigene später im Editor ändern.",
+  "Exportar padrão": "Standard exportieren",
+  "Importar padrão": "Standard importieren",
+  "Salva posição, tamanho, fundo, cores e opções do perfil atual num arquivo. Colocando esse arquivo ao lado do programa (ou em src/config antes de gerar o instalador), quem abrir o SectorFlow pela primeira vez já nasce com esse layout.": "Speichert Position, Größe, Hintergrund, Farben und Optionen des aktuellen Profils in einer Datei. Liegt diese Datei neben dem Programm (oder in src/config vor dem Erstellen des Installers), startet jeder, der SectorFlow zum ersten Mal öffnet, mit diesem Layout.",
+  "Importa um arquivo de layout como perfil novo, sem apagar nem sobrescrever os perfis que já existem.": "Importiert eine Layout-Datei als neues Profil, ohne vorhandene Profile zu löschen oder zu überschreiben.",
+  "Exportar padrão para novos usuários": "Standard für neue Benutzer exportieren",
+  "Layout do SectorFlow (*.json)": "SectorFlow-Layout (*.json)",
+  "Erro ao exportar padrão": "Fehler beim Exportieren des Standards",
+  "Layout salvo em {path}. Para um usuário novo já abrir com esse layout, coloque o arquivo ao lado do programa com o nome {filename} (no instalador, ele entra junto se estiver em src/config na hora de gerar). Quem já usa o programa pode importar pelo botão Importar padrão, sem perder o perfil atual.": "Layout gespeichert in {path}. Damit ein neuer Benutzer mit diesem Layout startet, legen Sie die Datei mit dem Namen {filename} neben das Programm (im Installer ist sie enthalten, wenn sie beim Erstellen in src/config liegt). Bestehende Benutzer können sie mit der Schaltfläche Standard importieren importieren, ohne ihr aktuelles Profil zu verlieren.",
+  "Erro ao importar padrão": "Fehler beim Importieren des Standards",
+  "O arquivo não é um layout do SectorFlow.": "Die Datei ist kein SectorFlow-Layout."
 }

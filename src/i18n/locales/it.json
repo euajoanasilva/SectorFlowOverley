@@ -999,5 +999,15 @@
   "Comprimento do carro": "Lunghezza auto",
   "Aviso de proximidade": "Avviso di prossimità",
   "Aviso crítico": "Avviso critico",
-  "Unidade usada em todo o overlay. Cada widget pode mudar a sua no próprio editor depois.": "Unità usata in tutto l'overlay. Ogni widget può cambiarla nel proprio editor in seguito."
+  "Unidade usada em todo o overlay. Cada widget pode mudar a sua no próprio editor depois.": "Unità usata in tutto l'overlay. Ogni widget può cambiarla nel proprio editor in seguito.",
+  "Exportar padrão": "Esporta predefinito",
+  "Importar padrão": "Importa predefinito",
+  "Salva posição, tamanho, fundo, cores e opções do perfil atual num arquivo. Colocando esse arquivo ao lado do programa (ou em src/config antes de gerar o instalador), quem abrir o SectorFlow pela primeira vez já nasce com esse layout.": "Salva posizione, dimensioni, sfondo, colori e opzioni del profilo attuale in un file. Mettendo quel file accanto al programma (o in src/config prima di generare l'installer), chi apre SectorFlow per la prima volta partirà già con questo layout.",
+  "Importa um arquivo de layout como perfil novo, sem apagar nem sobrescrever os perfis que já existem.": "Importa un file di layout come nuovo profilo, senza eliminare né sovrascrivere i profili esistenti.",
+  "Exportar padrão para novos usuários": "Esporta predefinito per i nuovi utenti",
+  "Layout do SectorFlow (*.json)": "Layout SectorFlow (*.json)",
+  "Erro ao exportar padrão": "Errore nell'esportazione del predefinito",
+  "Layout salvo em {path}. Para um usuário novo já abrir com esse layout, coloque o arquivo ao lado do programa com o nome {filename} (no instalador, ele entra junto se estiver em src/config na hora de gerar). Quem já usa o programa pode importar pelo botão Importar padrão, sem perder o perfil atual.": "Layout salvato in {path}. Perché un nuovo utente apra già con questo layout, metti il file accanto al programma con il nome {filename} (nell'installer, viene incluso se si trova in src/config al momento della generazione). Chi usa già il programma può importarlo con il pulsante Importa predefinito, senza perdere il profilo attuale.",
+  "Erro ao importar padrão": "Errore nell'importazione del predefinito",
+  "O arquivo não é um layout do SectorFlow.": "Il file non è un layout SectorFlow."
 }
