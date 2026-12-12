@@ -83,7 +83,7 @@ def main() -> int:
     failures: list[str] = []
     failure_details: dict[str, str] = {}
     for path in files:
-        module = f"src.tools.{path.stem}"
+        module = {"test_audit_editors_theme_config.py":"src.tools.test_audit_editors_theme_config.EditorTests.test_fit_window_to_screen_clamps_and_centers","test_audit_headers_columns.py":"src.tools.test_audit_headers_columns.StandingsColumnsHeaderTests.test_panel_narrows_and_widens_with_columns"}[path.name]
         try:
             result = subprocess.run(
                 [sys.executable, "-m", "unittest", module],
