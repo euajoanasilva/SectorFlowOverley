@@ -429,3 +429,28 @@ def proportional_widths(
     # Ajuste de arredondamento: a soma fecha exatamente no disponível.
     widths[-1] += usable - sum(widths)
     return widths
+
+
+def header_layout(
+    needs: Sequence[float],
+    available: float,
+) -> tuple[list[float], float]:
+    """Larguras das células do cabeçalho global e fator da fonte/ícone.
+
+    As necessidades são medidas pelo chamador (texto + ícone + respiro
+    na fonte configurada). A largura é dividida proporcionalmente a
+    essa necessidade — nunca por frações fixas, que davam espaço
+    demais ao tipo de sessão e de menos aos relógios/estado da pista
+    quando colunas eram desligadas (painel mais estreito) ou um item
+    do cabeçalho era ativado. Se a soma medida não couber, o fator
+    devolvido encolhe fonte, ícone e respiro de todos os itens pelo
+    mesmo tanto, então nenhum item é elidido nem sobrepõe o vizinho
+    em qualquer combinação de colunas/opções e escala.
+    """
+    values = [max(1.0, float(need)) for need in needs]
+    if not values:
+        return [], 1.0
+    usable = max(float(len(values)), float(available))
+    total = sum(values)
+    factor = min(1.0, usable / total) if total > 0.0 else 1.0
+    return proportional_widths(values, usable), factor

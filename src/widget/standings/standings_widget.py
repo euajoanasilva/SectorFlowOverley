@@ -41,6 +41,7 @@ from .standings_layout import (
     badge_column_enabled,
     category_info_right,
     column_alignment,
+    header_layout,
     legend_column_keys,
     column_specs as _layout_column_specs,
     minimum_panel_width as _layout_minimum_panel_width,
@@ -963,87 +964,149 @@ class StandingsWidget(QWidget):
 
     def _draw_global_header(self, painter: QPainter, rect: QRectF) -> None:
         colors = self.config.get("colors", {})
+        # Fundo quase opaco: com a opacidade das linhas o texto do jogo
+        # atras do overlay vazava pelo cabecalho e parecia texto
+        # sobreposto ao Quali/relogios. Opacidade zero continua
+        # significando fundo invisivel, como no painel.
+        try:
+            row_opacity = float(self._value("row_opacity"))
+        except (TypeError, ValueError):
+            row_opacity = 0.78
+        header_opacity = max(0.92, row_opacity) if row_opacity > 0 else 0.0
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(
             self._color_with_opacity(
                 colors.get("header_background", "#080B10"),
-                self._value("row_opacity"),
+                header_opacity,
             )
         )
         painter.drawRect(rect)
         items = self._header_items()
-        # As larguras usam pesos fixos por tipo de informacao. Medir o texto
-        # atual fazia os blocos oscilarem quando um relogio ganhava digitos ou
-        # os algarismos mudavam de largura. Os pesos sao normalizados para
-        # continuar ocupando exatamente toda a faixa disponivel.
-        preferred_widths = [max(0.01, float(fraction)) for _text, fraction, _icon in items]
-        preferred_total = sum(preferred_widths) or 1.0
-        x = rect.left()
-        for index, (text, fraction, icon) in enumerate(items):
-            width = rect.width() * preferred_widths[index] / preferred_total
-            if index == len(items) - 1:
-                width = rect.right() - x
-            cell = QRectF(x, rect.top(), width, rect.height())
-            x += width
-            # Cada item ocupa proporcionalmente toda a largura restante, sem
-            # linhas verticais. A fonte parte do tamanho configurado e so e
-            # reduzida abaixo quando o conteudo realmente nao cabe na celula.
-            self._column_content_scale = 1.0
-            painter.setFont(self._section_font("global_header_font_size", 20.0, cell, 1.0 if index == 0 else 0.86))
-            painter.setPen(QColor(colors.get("text", "#FFFFFF")))
-            target = cell.adjusted(4 * self._scale, 0, -3 * self._scale, 0)
+        if not items:
+            return
+        # Medir cada item (texto + icone + respiro) na fonte
+        # configurada e dividir a largura proporcionalmente a essa
+        # necessidade. As fracoes fixas antigas quebravam o cabecalho
+        # ao ativar/desativar alguma coisa: desligar colunas estreita
+        # o painel e ativar um item do cabecalho reparte a mesma
+        # largura entre mais celulas, mas a fonte nao acompanhava --
+        # relogios e estado da pista viravam "11:..." e "...".
+        # Agora, se a soma medida nao couber, fonte, icone e respiro
+        # encolhem todos pelo mesmo fator e nada e cortado.
+        self._column_content_scale = 1.0
+        prepared: list[dict[str, Any]] = []
+        for index, (text, _fraction, icon) in enumerate(items):
+            cell_probe = QRectF(rect.left(), rect.top(), rect.width(), rect.height())
+            font = self._section_font(
+                "global_header_font_size",
+                20.0,
+                cell_probe,
+                1.0 if index == 0 else 0.86,
+            )
+            font.setBold(True)
             icon_path = PROJECT_ROOT / "images" / "incos01" / icon
-            if icon and icon_path.is_file():
-                icon_size = min(target.height() * 0.70, target.width() * 0.24)
+            has_icon = bool(icon and icon_path.is_file())
+            label = text if has_icon else f"{icon}  {text}".strip()
+            icon_size = (
+                min(rect.height() * 0.70, 28.0 * self._scale)
+                if has_icon
+                else 0.0
+            )
+            padding = 8.0 * self._scale
+            # Medir um modelo estavel (digitos viram 8, estados curtos
+            # reservam o maior) para os blocos nao oscilarem quando o
+            # relogio muda de digito ou a pista seca/molha.
+            measure_label = re.sub(r"\d", "8", label)
+            if measure_label in {"Dry", "Damp", "Wet"}:
+                measure_label = "Damp"
+            elif measure_label in {"Quali", "Race", "Practice", "Session"}:
+                measure_label = "Practice"
+            need = (
+                QFontMetrics(font).horizontalAdvance(measure_label)
+                + padding
+                + (icon_size + 4.0 * self._scale if has_icon else 0.0)
+            )
+            prepared.append(
+                {
+                    "label": label,
+                    "font": font,
+                    "icon_path": icon_path,
+                    "has_icon": has_icon,
+                    "icon_size": icon_size,
+                    "need": max(1.0, need),
+                }
+            )
+        widths, factor = header_layout(
+            [item["need"] for item in prepared], rect.width()
+        )
+        x = rect.left()
+        for index, (item, width) in enumerate(zip(prepared, widths)):
+            if index == len(prepared) - 1:
+                width = rect.right() - x
+            cell = QRectF(x, rect.top(), max(1.0, width), rect.height())
+            x += width
+            font = QFont(item["font"])
+            font.setPixelSize(max(3, round(font.pixelSize() * factor)))
+            painter.setFont(font)
+            painter.setPen(QColor(colors.get("text", "#FFFFFF")))
+            label = item["label"]
+            icon_size = item["icon_size"] * factor
+            gap = 4.0 * self._scale * factor if item["has_icon"] else 0.0
+            # Arredondamento do tamanho da fonte nao pode empurrar o
+            # texto para fora da celula.
+            available_text = max(
+                1.0,
+                cell.width()
+                - (icon_size + gap if item["has_icon"] else 0.0)
+                - 4.0 * self._scale * factor,
+            )
+            while (
+                font.pixelSize() > 3
+                and QFontMetrics(font).horizontalAdvance(label) > available_text
+            ):
+                font.setPixelSize(font.pixelSize() - 1)
+            painter.setFont(font)
+            text_width = QFontMetrics(font).horizontalAdvance(label)
+            group_width = min(
+                cell.width(),
+                (icon_size + gap if item["has_icon"] else 0.0) + text_width,
+            )
+            group_left = cell.center().x() - group_width / 2.0
+            target = QRectF(
+                group_left + (icon_size + gap if item["has_icon"] else 0.0),
+                cell.top(),
+                max(1.0, group_width - (icon_size + gap if item["has_icon"] else 0.0)),
+                cell.height(),
+            )
+            painter.save()
+            painter.setClipRect(cell)
+            if item["has_icon"] and icon_size >= 1.0:
                 pixmap = self._static_icon_pixmap(
-                    icon_path,
+                    item["icon_path"],
                     max(1, int(icon_size)),
                     max(1, int(icon_size)),
                 )
                 if pixmap is not None:
-                    label = text
-                    text_width = QFontMetrics(painter.font()).horizontalAdvance(label)
-                    group_width = min(
-                        target.width(),
-                        pixmap.width() + 4 * self._scale + text_width,
-                    )
-                    group_left = target.center().x() - group_width / 2.0
                     painter.drawPixmap(
                         int(group_left),
-                        int(target.center().y() - pixmap.height() / 2),
+                        int(cell.center().y() - pixmap.height() / 2),
                         pixmap,
                     )
-                    target.setLeft(group_left + pixmap.width() + 4 * self._scale)
-                    target.setRight(min(cell.right() - 3 * self._scale, target.left() + text_width))
-                else:
-                    label = text
-            else:
-                label = f"{icon}  {text}".strip()
-            font = painter.font()
-            font.setBold(True)
-            while font.pixelSize() > 7 and QFontMetrics(font).horizontalAdvance(label) > max(1.0, target.width()):
-                font.setPixelSize(font.pixelSize() - 1)
-            painter.setFont(font)
-            label = painter.fontMetrics().elidedText(
+            # Sem elisao: o fator ja garantiu que o texto cabe. O
+            # recorte da celula e so a ultima garantia contra
+            # sobreposicao em largura extrema.
+            painter.drawText(
+                target,
+                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                 label,
-                Qt.TextElideMode.ElideRight,
-                max(1, int(target.width())),
             )
-            painter.save()
-            painter.setClipRect(cell)
-            alignment = Qt.AlignmentFlag.AlignVCenter | (
-                Qt.AlignmentFlag.AlignLeft
-                if icon and icon_path.is_file()
-                else Qt.AlignmentFlag.AlignHCenter
-            )
-            painter.drawText(target, alignment, label)
             painter.restore()
-            if index < len(items) - 1:
+            if index < len(prepared) - 1:
                 painter.setPen(
                     QPen(
                         self._color_with_opacity(
                             colors.get("header_separator", "#2A3540"),
-                            self._value("row_opacity"),
+                            header_opacity,
                         ),
                         max(0.7, 1.0 * self._scale),
                     )
