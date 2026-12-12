@@ -116,6 +116,77 @@ def fitted_pixel_size(
     return max(1, int(base * factor))
 
 
+def proportional_content_rect(
+    width: float,
+    height: float,
+    design_width: float,
+    design_height: float,
+) -> tuple[float, float, float, float, float]:
+    """Retângulo de conteúdo com escala uniforme, centrado.
+
+    Widgets de linhas fixas (Lap Timer/Fuel Time) desenhavam fonte e
+    linhas só pela altura e largura só repartindo células: esticar um
+    eixo só deformava (texto pequeno em caixa alta/larga, respiros
+    gigantes e, no Fuel, gap vertical calculado pela largura cortava
+    linhas). Aqui um único fator ``min(w/design_w, h/design_h)``
+    escala tudo junto, como o Standings; o excedente de um eixo vira
+    margem simétrica, nunca deformação. Devolve (x, y, w, h, escala).
+    """
+    dw = max(1.0, _finite(design_width, 1.0))
+    dh = max(1.0, _finite(design_height, 1.0))
+    w = max(1.0, _finite(width, 1.0))
+    h = max(1.0, _finite(height, 1.0))
+    scale = min(w / dw, h / dh)
+    content_w = dw * scale
+    content_h = dh * scale
+    return (
+        (w - content_w) / 2.0,
+        (h - content_h) / 2.0,
+        content_w,
+        content_h,
+        scale,
+    )
+
+
+def proportional_resize_size(
+    start_width: float,
+    start_height: float,
+    delta_x: float,
+    delta_y: float,
+    design_width: float,
+    design_height: float,
+    *,
+    minimum_scale: float = 0.5,
+    maximum_width: float = 0.0,
+    maximum_height: float = 0.0,
+) -> tuple[int, int]:
+    """Tamanho ao arrastar a borda, mantendo a proporção do desenho.
+
+    O eixo arrastado que mais muda a escala manda (esticar só na
+    horizontal ou só na vertical cresce os dois eixos juntos, sem
+    deformar); a escala parte da escala de conteúdo atual, então uma
+    geometria salva deformada é corrigida para a proporção certa já
+    no primeiro movimento, sem salto de escala.
+    """
+    dw = max(1.0, _finite(design_width, 1.0))
+    dh = max(1.0, _finite(design_height, 1.0))
+    start_scale = min(
+        max(1.0, _finite(start_width, dw)) / dw,
+        max(1.0, _finite(start_height, dh)) / dh,
+    )
+    move_x = _finite(delta_x) / dw
+    move_y = _finite(delta_y) / dh
+    move = move_x if abs(move_x) >= abs(move_y) else move_y
+    scale = start_scale + move
+    scale = max(max(0.05, _finite(minimum_scale, 0.5)), scale)
+    if maximum_width > 0:
+        scale = min(scale, _finite(maximum_width) / dw)
+    if maximum_height > 0:
+        scale = min(scale, _finite(maximum_height) / dh)
+    scale = max(0.05, scale)
+    return max(1, round(dw * scale)), max(1, round(dh * scale))
+
+
 def row_height_for(
     available_height: float,
     row_count: int,

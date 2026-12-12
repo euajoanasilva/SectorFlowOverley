@@ -8,7 +8,6 @@ from PySide6.QtWidgets import QWidget
 
 from src.widget.base.style import (
     BADGE_RADIUS,
-    SPACING_SM,
     apply_tabular_numbers,
     draw_panel,
     draw_text_legible,
@@ -27,7 +26,8 @@ from src.widget.base.text_fit import (
     fitted_font,
     header_layout,
     measure_text_width,
-    minimum_height_for_rows,
+    proportional_content_rect,
+    proportional_resize_size,
     row_height_for,
 )
 
@@ -59,7 +59,8 @@ class LapTimerWidget(QWidget):
         self.setWindowTitle("Sector Flow Overlay - Lap Timer")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setMouseTracking(True)
-        self.setMinimumSize(245, 150)
+        self._geometry_applied = False
+        self.setMinimumSize(170, 120)
         # Timer exclusivamente visual. Dados e estimativas continuam no loop
         # central; aqui apenas interpolamos os milissegundos do cronometro.
         self._paint_timer = QTimer(self)
@@ -101,21 +102,39 @@ class LapTimerWidget(QWidget):
             1 for key, default in row_keys
             if config_bool(config.get(key, default), default)
         )
-        self.setMinimumHeight(minimum_height_for_rows(
-            enabled_rows, title_height=24, row_height=20, gap=2,
-            margins=16,
-        ))
+        self._enabled_rows = max(1, enabled_rows)
+        design_w, design_h = self._design_size()
+        # Minimo proporcional ao desenho (escala 0.5): minimo fixo
+        # antigo impedia encolher sem deformar.
+        self.setMinimumSize(round(design_w * 0.5), round(design_h * 0.5))
+        if self._geometry_applied and self.width() > 0:
+            # Ligar/desligar linha muda a altura do desenho: a altura
+            # acompanha a largura atual na mesma escala, sem espremer
+            # as linhas restantes nem deixar caixa vazia.
+            scale = self.width() / design_w
+            self.resize(self.width(), max(
+                self.minimumHeight(), round(design_h * scale)))
         self.update()
+
+    def _design_size(self) -> tuple[float, float]:
+        rows = getattr(self, "_enabled_rows", 5)
+        return 340.0, 52.0 + 44.0 * rows
 
     def apply_normalized_geometry(self, screen) -> None:
         pos, size = self.config.get("position", {}), self.config.get("size", {})
-        # Preso a tela: config de outro monitor/escala nao deixa o
-        # widget fora da area visivel.
+        design_w, design_h = self._design_size()
+        # A largura salva manda na escala e a altura deriva da
+        # proporcao do desenho: geometria salva esticada num eixo so
+        # (ou de monitor com outra proporcao) nao deforma o conteudo.
+        scale = screen.width() * float(size.get("width", 0.18)) / design_w
+        scale = max(0.5, min(scale, screen.width() / design_w,
+                             screen.height() / design_h))
+        self._geometry_applied = True
         self.setGeometry(*clamp_geometry(
             screen.x() + screen.width() * float(pos.get("x", 0.70)),
             screen.y() + screen.height() * float(pos.get("y", 0.48)),
-            max(self.minimumWidth(), screen.width() * float(size.get("width", 0.18))),
-            max(self.minimumHeight(), screen.height() * float(size.get("height", 0.27))),
+            design_w * scale,
+            design_h * scale,
             screen.x(), screen.y(), screen.width(), screen.height(),
             minimum_width=self.minimumWidth(),
             minimum_height=self.minimumHeight(),
@@ -169,11 +188,17 @@ class LapTimerWidget(QWidget):
                 p, outer, tokens,
                 fill=opaque_enough(str(colors.get("background", tokens.background))).name(QColor.NameFormat.HexArgb),
                 opacity=1.0,
-                radius=float(self.config.get("border_radius", tokens.border_radius)),
+                radius=float(self.config.get("border_radius", tokens.border_radius)) * proportional_content_rect(self.width(), self.height(), *self._design_size())[4],
             )
 
-        margin = max(int(SPACING_SM), int(min(self.width(), self.height()) * 0.05))
-        area = self.rect().adjusted(margin, margin, -margin, -margin)
+        # Escala uniforme do conteudo: esticar um eixo so nao deforma
+        # fonte/linhas; o excedente vira margem simetrica.
+        design_w, design_h = self._design_size()
+        cx, cy, cw, ch, scale = proportional_content_rect(
+            self.width(), self.height(), design_w, design_h)
+        margin = 12.0 * scale
+        area = QRectF(cx + margin, cy + margin,
+                      cw - 2 * margin, ch - 2 * margin)
         font = p.font()
         font.setFamily(str(self.config.get("font_name", tokens.font_family)))
         apply_tabular_numbers(font)
@@ -202,7 +227,7 @@ class LapTimerWidget(QWidget):
             measure_text_width(font, "P 88/88   C 88/88")
             if position_text else 0.0
         )
-        header_gap = 8.0
+        header_gap = 8.0 * scale
         needs = [title_need] + ([position_need] if position_text else [])
         widths, factor = header_layout(
             needs, area.width(), gap=header_gap if position_text else 0.0
@@ -225,7 +250,7 @@ class LapTimerWidget(QWidget):
         p.drawLine(area.left(), area.top() + title_h, area.right(), area.top() + title_h)
 
         rows = self._rows()
-        gap = max(2.0, area.height() * 0.009) * float(self.config.get("row_gap_scale", 1.0))
+        gap = max(2.0 * scale, area.height() * 0.009) * float(self.config.get("row_gap_scale", 1.0))
         y = area.top() + title_h + gap
         row_h = row_height_for(area.bottom() - y, len(rows), gap)
         color_map = {
@@ -244,12 +269,12 @@ class LapTimerWidget(QWidget):
                     row_border = colors.get("current_accent", "#FF54B8")
                 p.setPen(QPen(QColor(row_border), 1))
                 p.setBrush(opaque_enough(str(row_background)))
-                row_radius = min(BADGE_RADIUS, box.height() / 2.0)
+                row_radius = min(BADGE_RADIUS * scale, box.height() / 2.0)
                 p.drawRoundedRect(box, row_radius, row_radius)
             # Rotulo/valor repartidos pela necessidade medida na
             # fonte real, com fator comum: fracao fixa cortava o
             # rotulo longo ou o tempo em fonte mais larga.
-            pad = max(4.0, row_h * .18)
+            pad = max(4.0 * scale, row_h * .18)
             label_size = max(1, int(row_h * float(self.config.get("label_font_scale", 0.28))))
             value_size = max(1, int(row_h * float(self.config.get("value_font_scale", 0.46))))
             font.setBold(config_bool(self.config.get("label_bold", False), False))
@@ -260,7 +285,7 @@ class LapTimerWidget(QWidget):
             value_need = measure_text_width(font, "--:--.---")
             cell_widths, cell_factor = header_layout(
                 [label_need, value_need],
-                max(2.0, box.width() - 2 * pad), gap=6.0,
+                max(2.0, box.width() - 2 * pad), gap=6.0 * scale,
             )
             font.setBold(config_bool(self.config.get("label_bold", False), False))
             font.setPixelSize(max(1, round(label_size * cell_factor)))
@@ -279,7 +304,8 @@ class LapTimerWidget(QWidget):
             p.setPen(QPen(QColor(colors.get("edit_border", tokens.accent)), 2, Qt.PenStyle.DashLine))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(self.rect().adjusted(1, 1, -2, -2))
-            p.fillRect(self.width() - 14, self.height() - 14, 14, 14, QColor(colors.get("edit_border", tokens.accent)))
+            handle = max(10.0, 14.0 * scale)
+            p.fillRect(QRectF(self.width() - handle, self.height() - handle, handle, handle), QColor(colors.get("edit_border", tokens.accent)))
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if self.edit_mode and event.button() == Qt.MouseButton.LeftButton:
@@ -293,7 +319,14 @@ class LapTimerWidget(QWidget):
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._resizing:
             delta = event.globalPosition().toPoint() - self._start_global
-            self.resize(max(self.minimumWidth(), self._start_size.width() + delta.x()), max(self.minimumHeight(), self._start_size.height() + delta.y()))
+            screen = self.screen().geometry() if self.screen() else None
+            width, height = proportional_resize_size(
+                self._start_size.width(), self._start_size.height(),
+                delta.x(), delta.y(), *self._design_size(),
+                maximum_width=screen.width() if screen else 0,
+                maximum_height=screen.height() if screen else 0,
+            )
+            self.resize(width, height)
             self.update()
         elif self._dragging:
             self.move(event.globalPosition().toPoint() - self._drag_offset)
