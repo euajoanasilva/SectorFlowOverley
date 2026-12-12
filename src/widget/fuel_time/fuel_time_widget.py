@@ -7,7 +7,6 @@ from PySide6.QtWidgets import QWidget
 from src.widget.base.style import (
     BADGE_RADIUS,
     CLASS_STRIPE_WIDTH,
-    SPACING_SM,
     apply_tabular_numbers,
     draw_panel,
     draw_text_legible,
@@ -22,7 +21,8 @@ from src.widget.base.text_fit import (
     fitted_font,
     header_layout,
     measure_text_width,
-    minimum_height_for_rows,
+    proportional_content_rect,
+    proportional_resize_size,
     row_height_for,
 )
 
@@ -31,23 +31,38 @@ class FuelTimeWidget(QWidget):
     def __init__(self, widget_id:str, config:dict[str,Any], parent=None)->None:
         super().__init__(parent); self.widget_id=widget_id; self.config=config; self.tracker=FuelTimeTracker(config); self.data=FuelTimeData(); self.edit_mode=False
         self._dragging=self._resizing=False; self._drag_offset=QPoint(); self._start_global=QPoint(); self._start_size=self.size()
-        self.setWindowTitle("Sector Flow Drive - Fuel Time"); self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground,True); self.setMouseTracking(True); self.setMinimumSize(300,145); self.update_config(config)
+        self.setWindowTitle("Sector Flow Drive - Fuel Time"); self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground,True); self.setMouseTracking(True); self._geometry_applied=False; self.setMinimumSize(280,100); self.update_config(config)
     def update_from_session(self,session:Any)->None: self.data=self.tracker.update(session); self.update()
     def update_config(self,config:dict[str,Any])->None:
         self.config=config; self.tracker.update_config(config); self.setWindowOpacity(max(.1,min(1.0,float(config.get("opacity",1.0)))))
-        # Altura minima dinamica: com a linha de energia (6 linhas) a
-        # ultima linha era cortada na altura minima padrao.
         rows = 5 + (1 if config_bool(config.get("show_energy", True), True) else 0)
-        self.setMinimumHeight(minimum_height_for_rows(
-            rows, title_height=24, row_height=18, gap=3, margins=14))
+        self._row_count = rows
+        design_w, design_h = self._design_size()
+        # Minimo proporcional ao desenho (escala 0.5): o minimo fixo
+        # antigo impedia encolher/esticar sem deformar as linhas.
+        self.setMinimumSize(round(design_w * 0.5), round(design_h * 0.5))
+        if self._geometry_applied and self.width() > 0:
+            # Ligar/desligar a energia muda a altura do desenho: a
+            # altura acompanha a largura na mesma escala.
+            scale = self.width() / design_w
+            self.resize(self.width(), max(
+                self.minimumHeight(), round(design_h * scale)))
         self.update()
+    def _design_size(self)->tuple[float,float]:
+        return 560.0, 44.0 + 26.0 * getattr(self, "_row_count", 6)
     def apply_normalized_geometry(self,screen)->None:
         pos,size=self.config.get("position",{}),self.config.get("size",{})
+        design_w,design_h=self._design_size()
+        # A largura salva manda na escala e a altura deriva da
+        # proporcao do desenho: geometria esticada num eixo so nao
+        # deforma fonte/linhas ao reabrir.
+        scale=screen.width()*float(size.get("width",.30))/design_w
+        scale=max(0.5,min(scale,screen.width()/design_w,screen.height()/design_h))
+        self._geometry_applied=True
         self.setGeometry(*clamp_geometry(
             screen.x()+screen.width()*float(pos.get("x",.35)),
             screen.y()+screen.height()*float(pos.get("y",.72)),
-            max(self.minimumWidth(),screen.width()*float(size.get("width",.30))),
-            max(self.minimumHeight(),screen.height()*float(size.get("height",.16))),
+            design_w*scale,design_h*scale,
             screen.x(),screen.y(),screen.width(),screen.height(),
             minimum_width=self.minimumWidth(),
             minimum_height=self.minimumHeight()))
@@ -85,11 +100,17 @@ class FuelTimeWidget(QWidget):
             draw_panel(
                 painter, QRectF(1, 1, self.width() - 2, self.height() - 2), tokens,
                 fill=background.name(QColor.NameFormat.HexArgb),
-                radius=float(self.config.get("border_radius", tokens.border_radius)),
+                radius=float(self.config.get("border_radius", tokens.border_radius)) * proportional_content_rect(self.width(), self.height(), *self._design_size())[4],
             )
 
-        margin = max(int(SPACING_SM), int(min(self.width(), self.height()) * 0.045))
-        area = self.rect().adjusted(margin, margin, -margin, -margin)
+        # Escala uniforme do conteudo: esticar um eixo so nao deforma
+        # fonte/linhas; o excedente vira margem simetrica.
+        design_w, design_h = self._design_size()
+        cx, cy, cw, ch, scale = proportional_content_rect(
+            self.width(), self.height(), design_w, design_h)
+        margin = 12.0 * scale
+        area = QRectF(cx + margin, cy + margin,
+                      cw - 2 * margin, ch - 2 * margin)
         title_height = max(22, int(area.height() * 0.16))
         font = painter.font()
         font.setFamily(str(self.config.get("font_name", tokens.font_family)))
@@ -107,13 +128,14 @@ class FuelTimeWidget(QWidget):
         font.setPixelSize(status_size)
         status_need = measure_text_width(font, "88/88 VOLTAS")
         widths, factor = header_layout(
-            [title_need, status_need], area.width() - 8, gap=8.0)
+            [title_need, status_need], area.width() - 8 * scale,
+            gap=8.0 * scale)
         font.setBold(config_bool(self.config.get("title_bold", True), True))
         font.setPixelSize(max(1, round(title_size * factor)))
         painter.setFont(fitted_font(font, "FUEL TIME", widths[0], title_height))
         painter.setPen(QColor(colors.get("title", tokens.text)))
         draw_text_legible(painter,
-            QRectF(area.left() + 4, area.top(), widths[0], title_height),
+            QRectF(area.left() + 4 * scale, area.top(), widths[0], title_height),
             Qt.AlignmentFlag.AlignVCenter,
             "FUEL TIME",
         )
@@ -122,7 +144,7 @@ class FuelTimeWidget(QWidget):
         painter.setFont(fitted_font(font, status, widths[1], title_height))
         painter.setPen(QColor(colors.get("status", muted.name())))
         draw_text_legible(painter,
-            QRectF(area.right() - 4 - widths[1], area.top(), widths[1], title_height),
+            QRectF(area.right() - 4 * scale - widths[1], area.top(), widths[1], title_height),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
             status,
         )
@@ -151,28 +173,33 @@ class FuelTimeWidget(QWidget):
                 )
             )
 
-        gap = max(3.0, area.width() * 0.008) * float(self.config.get("row_gap_scale", 1.0))
+        # Gap vertical pela altura/escala, nunca pela largura: com o
+        # gap antigo (largura) esticar na horizontal empurrava as
+        # linhas para fora e cortava a ultima.
+        gap = max(3.0 * scale, area.height() * 0.014) * float(self.config.get("row_gap_scale", 1.0))
+        gap_x = max(6.0 * scale, area.width() * 0.01)
         y = area.top() + title_height + gap
         # Sem piso de 18px: o piso cortava a ultima linha quando a
         # altura nao comportava 6 linhas nesse tamanho.
         row_height = row_height_for(area.bottom() - y, len(rows), gap)
-        half_width = (area.width() - gap) / 2
+        half_width = (area.width() - gap_x) / 2
 
         for left_label, left_value, right_label, right_value in rows:
             for x, label, value in (
                 (area.left(), left_label, left_value),
-                (area.left() + half_width + gap, right_label, right_value),
+                (area.left() + half_width + gap_x, right_label, right_value),
             ):
                 box = QRectF(x, y, half_width, row_height)
                 if config_bool(self.config.get("row_backgrounds", True), True):
                     painter.setPen(QPen(panel_border, 1))
                     painter.setBrush(panel)
-                    cell_radius = min(BADGE_RADIUS, box.height() / 2.0)
+                    cell_radius = min(BADGE_RADIUS * scale, box.height() / 2.0)
                     painter.drawRoundedRect(box, cell_radius, cell_radius)
 
                 marker = QRectF(
-                    box.left() + 1, box.top() + 4,
-                    CLASS_STRIPE_WIDTH - 1, max(1, box.height() - 8),
+                    box.left() + 1 * scale, box.top() + 4 * scale,
+                    max(1.0, (CLASS_STRIPE_WIDTH - 1) * scale),
+                    max(1.0, box.height() - 8 * scale),
                 )
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(accent)
@@ -189,10 +216,10 @@ class FuelTimeWidget(QWidget):
                 font.setBold(config_bool(self.config.get("value_bold", True), True))
                 font.setPixelSize(value_size)
                 value_need = measure_text_width(font, value)
-                pad = max(5.0, row_height * 0.18)
+                pad = max(5.0 * scale, row_height * 0.18)
                 cell_widths, cell_factor = header_layout(
                     [label_need, value_need],
-                    max(2.0, box.width() - 2 * pad), gap=6.0)
+                    max(2.0, box.width() - 2 * pad), gap=6.0 * scale)
                 font.setBold(config_bool(self.config.get("label_bold", True), True))
                 font.setPixelSize(max(1, round(label_size * cell_factor)))
                 painter.setFont(fitted_font(
@@ -244,13 +271,14 @@ class FuelTimeWidget(QWidget):
             painter.setPen(QPen(edit_border, 2, Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(self.rect().adjusted(1, 1, -2, -2))
-            painter.fillRect(self.width() - 14, self.height() - 14, 14, 14, edit_border)
+            handle = max(10.0, 14.0 * scale)
+            painter.fillRect(QRectF(self.width() - handle, self.height() - handle, handle, handle), edit_border)
     def mousePressEvent(self,e:QMouseEvent)->None:
         if self.edit_mode and e.button()==Qt.MouseButton.LeftButton:
             self.selected.emit(self.widget_id); self._resizing=e.position().x()>=self.width()-18 and e.position().y()>=self.height()-18; self._dragging=not self._resizing; self._start_global=e.globalPosition().toPoint(); self._start_size=self.size(); self._drag_offset=e.globalPosition().toPoint()-self.frameGeometry().topLeft()
     def mouseMoveEvent(self,e:QMouseEvent)->None:
         if self._resizing:
-            d=e.globalPosition().toPoint()-self._start_global; self.resize(max(self.minimumWidth(),self._start_size.width()+d.x()),max(self.minimumHeight(),self._start_size.height()+d.y())); self.update()
+            d=e.globalPosition().toPoint()-self._start_global; screen=self.screen().geometry() if self.screen() else None; width,height=proportional_resize_size(self._start_size.width(),self._start_size.height(),d.x(),d.y(),*self._design_size(),maximum_width=screen.width() if screen else 0,maximum_height=screen.height() if screen else 0); self.resize(width,height); self.update()
         elif self._dragging: self.move(e.globalPosition().toPoint()-self._drag_offset)
     def mouseReleaseEvent(self,e:QMouseEvent)->None:
         if (self._dragging or self._resizing) and e.button()==Qt.MouseButton.LeftButton:
