@@ -63,6 +63,7 @@ class BatteryEditor(QDialog):
             str,
             QPushButton,
         ] = {}
+        self._toggles: dict[str, QCheckBox] = {}
 
         self.setWindowTitle(
             "Editar Battery"
@@ -71,7 +72,8 @@ class BatteryEditor(QDialog):
 
         root = QVBoxLayout(self)
         build_editor_tabs(root, self, (
-            ("Geral", (self._build_data, self._build_tracking,)),
+            ("Geral", (self._build_data,)),
+            ("Comparação", (self._build_tracking,)),
             ("Layout", (self._build_responsive,)),
             ("Aparência", (self._build_appearance,)),
         ))
@@ -97,148 +99,38 @@ class BatteryEditor(QDialog):
         # config), controles >=32px e rolagem sem corte em janela pequena.
         self._tokens = apply_editor_style(self, self.config)
 
-    def _build_data(self) -> None:
-        group = QGroupBox(
-            "Informações exibidas"
-        )
+    def _toggle(self, form, key, label, default):
+        check = QCheckBox()
+        check.setChecked(config_bool(self.config.get(key, default), default))
+        check.toggled.connect(lambda value, current=key: self._set(current, value))
+        form.addRow(label, check)
+        self._toggles[key] = check
+        return check
+
+    def _group(self, title, options):
+        group = QGroupBox(title)
         form = QFormLayout(group)
-
-        options = [
-            (
-                "hide_when_unavailable",
-                "Ocultar em carro sem híbrido:",
-                True,
-            ),
-            (
-                "always_show",
-                "Forçar exibição:",
-                False,
-            ),
-            (
-                "show_current_lap_use",
-                "Consumo da volta atual:",
-                True,
-            ),
-            (
-                "show_last_lap_use",
-                "Consumo da última volta:",
-                True,
-            ),
-            (
-                "show_delta_vs_last",
-                "Diferença para última volta:",
-                True,
-            ),
-            (
-                "show_comparison_bar",
-                "Barra comparativa:",
-                True,
-            ),
-            (
-                "show_drain",
-                "Descarga acumulada:",
-                True,
-            ),
-            (
-                "show_regen",
-                "Regeneração acumulada:",
-                True,
-            ),
-            (
-                "show_projected_use",
-                "Estimativa por volta:",
-                True,
-            ),
-            (
-                "show_laps_remaining",
-                "Voltas restantes estimadas:",
-                True,
-            ),
-            (
-                "show_motor_power",
-                "Potência do motor elétrico:",
-                True,
-            ),
-            (
-                "show_regen_kw",
-                "Regeneração em kW:",
-                True,
-            ),
-            (
-                "show_motor_temperature",
-                "Temperatura do motor:",
-                True,
-            ),
-            (
-                "show_virtual_energy",
-                "Virtual Energy:",
-                False,
-            ),
-            (
-                "show_lap_progress",
-                "Progresso da volta:",
-                False,
-            ),
-        ]
-
         for key, label, default in options:
-            check = QCheckBox()
-            check.setChecked(
-                config_bool(self.config.get(
-                        key,
-                        default,
-                    ), default)
-            )
-            check.toggled.connect(
-                lambda value, current=key:
-                self._set(
-                    current,
-                    value,
-                )
-            )
-            form.addRow(
-                label,
-                check,
-            )
+            self._toggle(form, key, label, default)
+        self.content_layout.addWidget(group)
+        return form
 
+    def _build_data(self) -> None:
+        form = self._group("Exibição", [
+            ("hide_when_unavailable", "Ocultar em carro sem híbrido:", True),
+            ("always_show", "Forçar exibição:", False),
+        ])
         source = QComboBox()
-        source.addItem(
-            "Automático",
-            "auto",
-        )
-        source.addItem(
-            "Battery Charge Fraction",
-            "battery_fraction",
-        )
-        source.addItem(
-            "State of Charge",
-            "state_of_charge",
-        )
-        source.addItem(
-            "Virtual Energy",
-            "virtual_energy",
-        )
-        index = source.findData(
-            self.config.get(
-                "charge_source",
-                "auto",
-            )
-        )
-        source.setCurrentIndex(
-            max(0, index)
-        )
+        for label, data in (("Automático", "auto"),
+                            ("Battery Charge Fraction", "battery_fraction"),
+                            ("State of Charge", "state_of_charge"),
+                            ("Virtual Energy", "virtual_energy")):
+            source.addItem(label, data)
+        source.setCurrentIndex(max(0, source.findData(
+            self.config.get("charge_source", "auto"))))
         source.currentIndexChanged.connect(
-            lambda:
-            self._set(
-                "charge_source",
-                source.currentData(),
-            )
-        )
-        form.addRow(
-            "Fonte da carga:",
-            source,
-        )
-
+            lambda: self._set("charge_source", source.currentData()))
+        form.addRow("Fonte da carga:", source)
         temp_unit = QComboBox()
         for label, code in (("Celsius", "C"), ("Kelvin", "K"), ("Fahrenheit", "F")):
             temp_unit.addItem(label, code)
@@ -247,10 +139,55 @@ class BatteryEditor(QDialog):
         temp_unit.currentIndexChanged.connect(
             lambda: self._set("temperature_unit", temp_unit.currentData()))
         form.addRow("Unidade de temperatura:", temp_unit)
+        model = QComboBox()
+        for label, data in (("Personalizado", "custom"),
+                            ("Porcentagem grande", "percent"),
+                            ("kW com setinha", "kw_arrow"),
+                            ("Painel completo híbrido", "full")):
+            model.addItem(label, data)
+        model.setCurrentIndex(max(0, model.findData(
+            self.config.get("display_model", "custom"))))
+        model.currentIndexChanged.connect(
+            lambda: self._set_model(model.currentData()))
+        form.addRow("Modelo de exibição:", model)
+        self._toggle(form, "show_section_titles",
+                     "Títulos das seções:", True)
 
-        self.content_layout.addWidget(
-            group
-        )
+        # Grupos na mesma ordem das secoes do painel: volta,
+        # energia, motor. Cada bloco liga/desliga sozinho, tambem
+        # no modelo completo.
+        self._group("Volta e comparação", [
+            ("show_current_lap_use", "Consumo da volta atual:", True),
+            ("show_last_lap_use", "Consumo da última volta:", True),
+            ("show_delta_vs_last", "Diferença para última volta:", True),
+            ("show_comparison_bar", "Barra comparativa:", True),
+        ])
+        self._group("Energia", [
+            ("show_drain", "Descarga acumulada:", True),
+            ("show_regen", "Regeneração acumulada:", True),
+            ("show_projected_use", "Estimativa por volta:", True),
+            ("show_laps_remaining", "Voltas restantes estimadas:", True),
+        ])
+        self._group("Motor e detalhes", [
+            ("show_motor_power", "Potência do motor elétrico:", True),
+            ("show_regen_kw", "Regeneração em kW:", True),
+            ("show_motor_temperature", "Temperatura do motor:", True),
+            ("show_virtual_energy", "Virtual Energy:", False),
+            ("show_lap_progress", "Progresso da volta:", False),
+        ])
+        self._group("Dentro da bateria", [
+            ("gauge_show_motor_power", "Motor dentro da bateria:", False),
+            ("gauge_show_regen_kw",
+             "Regeneração dentro da bateria:", False),
+            ("gauge_show_delta", "Diferença dentro da bateria:", False),
+            ("gauge_show_laps_remaining",
+             "Voltas restantes dentro da bateria:", False),
+            ("gauge_show_motor_temperature",
+             "Temperatura dentro da bateria:", False),
+            ("gauge_show_virtual_energy",
+             "Virtual Energy dentro da bateria:", False),
+        ])
+        self.content_layout.addStretch()
 
     def _build_tracking(self) -> None:
         group = QGroupBox(
@@ -402,10 +339,22 @@ class BatteryEditor(QDialog):
             "Bateria alta:",
             high,
         )
+        self.content_layout.addWidget(group)
 
-        self.content_layout.addWidget(
-            group
-        )
+        arrow_group = QGroupBox("Setinha da diferença")
+        arrow_form = QFormLayout(arrow_group)
+        self._toggle(arrow_form, "show_delta_arrow",
+                     "Mostrar setinha de variação:", True)
+        position = QComboBox()
+        position.addItem("Antes do valor", "before")
+        position.addItem("Depois do valor", "after")
+        position.setCurrentIndex(max(0, position.findData(
+            self.config.get("delta_arrow_position", "before"))))
+        position.currentIndexChanged.connect(
+            lambda: self._set("delta_arrow_position", position.currentData()))
+        arrow_form.addRow("Posição da setinha:", position)
+        self.content_layout.addWidget(arrow_group)
+        self.content_layout.addStretch()
 
     def _build_responsive(self) -> None:
         group = QGroupBox(
@@ -526,134 +475,80 @@ class BatteryEditor(QDialog):
         )
 
     def _build_appearance(self) -> None:
-        group = QGroupBox(
-            "Aparência"
-        )
+        group = QGroupBox("Fundo e contorno")
         form = QFormLayout(group)
-
-        font_name = QComboBox()
-        font_name.addItems(
-            QFontDatabase.families()
-        )
-        prepare_font_combo(
-            font_name,
-            self.config.get("font_name", "Segoe UI"),
-        )
-        font_name.currentTextChanged.connect(
-            lambda value:
-            self._set(
-                "font_name",
-                value,
-            )
-        )
-
-        font_size = QSpinBox()
-        font_size.setRange(
-            8,
-            36,
-        )
-        font_size.setValue(
-            int(
-                self.config.get(
-                    "font_size",
-                    14,
-                )
-            )
-        )
-        font_size.valueChanged.connect(
-            lambda value:
-            self._set(
-                "font_size",
-                value,
-            )
-        )
-
+        self._toggle(form, "background_enabled", "Fundo do widget:", True)
+        self._toggle(form, "panel_background_enabled",
+                     "Fundo dos painéis:", True)
         opacity = QDoubleSpinBox()
-        opacity.setRange(
-            0.10,
-            1.00,
-        )
-        opacity.setSingleStep(
-            0.05
-        )
-        opacity.setValue(
-            float(
-                self.config.get(
-                    "opacity",
-                    1.0,
-                )
-            )
-        )
-        opacity.valueChanged.connect(
-            lambda value:
-            self._set(
-                "opacity",
-                value,
-            )
-        )
+        opacity.setRange(0.10, 1.00)
+        opacity.setSingleStep(0.05)
+        opacity.setValue(float(self.config.get("opacity", 1.0)))
+        opacity.valueChanged.connect(lambda v: self._set("opacity", v))
+        form.addRow("Opacidade:", opacity)
+        for key, label, lo, hi, default in (
+                ("gauge_border_width", "Espessura do contorno:", 1, 8, 3),
+                ("gauge_corner_radius", "Arredondamento dos cantos:", 0, 30, 10)):
+            spin = QSpinBox()
+            spin.setRange(lo, hi)
+            spin.setValue(int(self.config.get(key, default)))
+            spin.valueChanged.connect(
+                lambda v, current=key: self._set(current, v))
+            form.addRow(label, spin)
+        self.content_layout.addWidget(group)
 
-        form.addRow(
-            "Fonte:",
-            font_name,
-        )
-        form.addRow(
-            "Fonte base:",
-            font_size,
-        )
-        form.addRow(
-            "Opacidade:",
-            opacity,
-        )
+        group = QGroupBox("Fonte")
+        form = QFormLayout(group)
+        font_name = QComboBox()
+        font_name.addItems(QFontDatabase.families())
+        prepare_font_combo(font_name, self.config.get("font_name", "Segoe UI"))
+        font_name.currentTextChanged.connect(
+            lambda v: self._set("font_name", v))
+        form.addRow("Fonte:", font_name)
+        font_size = QSpinBox()
+        font_size.setRange(8, 36)
+        font_size.setValue(int(self.config.get("font_size", 14)))
+        font_size.valueChanged.connect(lambda v: self._set("font_size", v))
+        form.addRow("Fonte base:", font_size)
+        self.content_layout.addWidget(group)
 
-        labels = {
-            "background": "Fundo",
-            "panel": "Painéis",
-            "border": "Borda",
-            "text": "Texto",
-            "muted": "Texto secundário",
-            "normal": "Carga normal",
-            "high": "Carga alta",
-            "low": "Carga baixa",
-            "regen": "Regeneração",
-            "better": "Menos consumo",
-            "worse": "Mais consumo",
-            "mode_boost": "Modo boost",
-            "mode_regen": "Modo regeneração",
-            "mode_idle": "Modo inativo",
-            "bar_background": "Fundo da barra",
-            "bar_center": "Centro da barra",
-            "gauge_border": "Contorno da bateria",
-            "gauge_terminal": "Terminal da bateria",
-            "edit_border": "Borda de edição",
-        }
-
-        for key, label in labels.items():
-            button = QPushButton(
-                self.config
-                .setdefault(
-                    "colors",
-                    {},
-                )
-                .get(
-                    key,
-                    BATTERY_COLOR_DEFAULTS.get(key, "#FFFFFF"),
-                )
-            )
-            button.clicked.connect(
-                lambda checked=False, current=key:
-                self._choose_color(
-                    current
-                )
-            )
-            self.color_buttons[key] = button
-            form.addRow(
-                label + ":",
-                button,
-            )
-
-        self.content_layout.addWidget(
-            group
+        color_groups = (
+            ("Cores do fundo e painéis", {
+                "background": "Fundo", "panel": "Painéis",
+                "border": "Borda", "bar_background": "Fundo da barra",
+                "bar_center": "Centro da barra",
+                "edit_border": "Borda de edição"}),
+            ("Cores do texto", {
+                "title": "Título", "text": "Texto",
+                "muted": "Texto secundário", "accent": "Destaque"}),
+            ("Cores da carga e contorno", {
+                "normal": "Carga normal", "high": "Carga alta",
+                "low": "Carga baixa", "regen": "Regeneração",
+                "gauge_border": "Contorno da bateria",
+                "gauge_empty": "Parte vazia da bateria",
+                "gauge_terminal": "Terminal da bateria"}),
+            ("Cores da comparação e modos", {
+                "better": "Menos consumo", "worse": "Mais consumo",
+                "delta_arrow_up": "Setinha para cima",
+                "delta_arrow_down": "Setinha para baixo",
+                "mode_boost": "Modo boost",
+                "mode_regen": "Modo regeneração",
+                "mode_idle": "Modo inativo"}),
         )
+        for title, labels in color_groups:
+            group = QGroupBox(title)
+            form = QFormLayout(group)
+            for key, label in labels.items():
+                value = self.config.setdefault("colors", {}).get(
+                    key, BATTERY_COLOR_DEFAULTS.get(key, "#FFFFFF"))
+                button = QPushButton(value)
+                style_color_button(button, value)
+                button.clicked.connect(
+                    lambda checked=False, current=key:
+                    self._choose_color(current))
+                self.color_buttons[key] = button
+                form.addRow(label + ":", button)
+            self.content_layout.addWidget(group)
         self.content_layout.addStretch()
 
     def _choose_color(
@@ -689,6 +584,25 @@ class BatteryEditor(QDialog):
             value
         )
         style_color_button(self.color_buttons[key], value)
+        self._emit()
+
+    def _set_model(self, model: str) -> None:
+        self.config["display_model"] = model
+        if model == "full":
+            # Painel completo liga os blocos principais uma vez;
+            # depois cada bloco pode ser desligado sozinho.
+            for key in ("show_current_lap_use", "show_last_lap_use",
+                        "show_delta_vs_last", "show_comparison_bar",
+                        "show_drain", "show_regen",
+                        "show_projected_use", "show_laps_remaining",
+                        "show_motor_power", "show_regen_kw",
+                        "show_motor_temperature"):
+                self.config[key] = True
+                toggle = self._toggles.get(key)
+                if toggle is not None:
+                    toggle.blockSignals(True)
+                    toggle.setChecked(True)
+                    toggle.blockSignals(False)
         self._emit()
 
     def _set(

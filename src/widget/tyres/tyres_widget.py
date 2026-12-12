@@ -66,6 +66,7 @@ from src.widget.base.text_fit import (
     measure_text_width,
     resize_width_from_delta,
 )
+from src.widget.base.units import normalize_temperature_unit
 
 
 def tyres_panel_margin(config: dict[str, Any], scale: float) -> int:
@@ -105,6 +106,76 @@ def tyres_font_sizes(
         "detail": max(1, round(base_font * 0.55 * s)),
         "brake": max(1, round(base_font * 0.72 * s)),
     }
+
+
+def tyres_brake_temperature_models(
+    config: dict[str, Any],
+) -> tuple[str, str]:
+    """Textos-modelo mais largos do freio na unidade escolhida.
+
+    O ajuste antigo media só ``8888``: sem grau/sufixo, sem sinal e
+    sem o quarto dígito. Na tela, ``284°`` já encostava nas bordas da
+    caixinha verde; ``-888°F``/``8888°F`` cortariam de vez. Medir os
+    dois extremos mantém a caixa estável quando a temperatura sobe,
+    sem o texto pular de tamanho a cada grau.
+    """
+    unit = normalize_temperature_unit(config.get("temperature_unit", "C"))
+    suffix = {"C": "°", "K": "K", "F": "°F"}[unit]
+    return (f"-888{suffix}", f"8888{suffix}")
+
+
+def tyres_brake_padding(scale: float) -> int:
+    return max(1, round(2 * max(0.05, float(scale))))
+
+
+def tyres_brake_inner_width(brake_width: float, scale: float) -> float:
+    """Largura útil do rótulo: caixa menos respiro e borda de 1px."""
+    return max(
+        1.0,
+        float(brake_width) - 2 * tyres_brake_padding(scale) - 2.0,
+    )
+
+
+def _tyres_measured_width(
+    font_name: str,
+    size: int,
+    text: str,
+    weight: int,
+) -> float:
+    font = QFont(font_name)
+    # O stylesheet desenha o freio em font-weight 900; medir em
+    # negrito comum (700) subestimava a largura e cortava as pontas.
+    font.setWeight(QFont.Weight(weight))
+    font.setPixelSize(max(1, int(size)))
+    return measure_text_width(apply_tabular_numbers(font), text)
+
+
+def tyres_brake_design_width(config: dict[str, Any]) -> float:
+    """Largura de desenho (escala 1) da caixa do freio.
+
+    Nunca menor que a configurada, e grande o bastante para o texto
+    modelo medido na fonte/peso reais mais respiro, borda e folga.
+    Assim, fonte diferente, fonte maior ou unidade mais larga
+    alargam a caixinha em vez de cortar o número.
+    """
+    try:
+        configured = float(config.get("brake_base_width", 38) or 38)
+    except (TypeError, ValueError):
+        configured = 38.0
+    sizes = tyres_font_sizes(config, 1.0)
+    font_name = str(config.get("font_name", "Segoe UI"))
+    need = max(
+        _tyres_measured_width(font_name, sizes["brake"], model, 900)
+        for model in tyres_brake_temperature_models(config)
+    )
+    need = max(
+        need,
+        _tyres_measured_width(font_name, sizes["detail"], "100%", 700),
+    )
+    # Respiro (2px de cada lado na escala 1) + borda (1px de cada
+    # lado) + folga para arredondamento em escalas pequenas, onde o
+    # respiro mínimo de 1px pesa proporcionalmente mais.
+    return max(1.0, configured, need + 10.0)
 
 
 def tyres_main_frame_style(
@@ -487,15 +558,7 @@ class WheelGroup(QWidget):
         )
         brake_width = max(
             1,
-            round(
-                float(
-                    config.get(
-                        "brake_base_width",
-                        38,
-                    )
-                )
-                * s
-            ),
+            round(tyres_brake_design_width(config) * s),
         )
         brake_height = max(
             1,
@@ -547,18 +610,19 @@ class WheelGroup(QWidget):
             tyre_padding,
             tyre_padding,
         )
+        brake_padding = tyres_brake_padding(s)
         self.brake_layout.setContentsMargins(
-            max(1, round(2 * s)),
-            max(1, round(2 * s)),
-            max(1, round(2 * s)),
-            max(1, round(2 * s)),
+            brake_padding,
+            brake_padding,
+            brake_padding,
+            brake_padding,
         )
         # Linhas empilhadas: a altura fixa cortava detalhe/status
         # quando varias linhas eram ligadas ou a fonte crescia. A
         # altura passa a ser pelo menos a soma das linhas visiveis
         # medidas na fonte real.
         sizes = tyres_font_sizes(config, s)
-        font_name = str(config.get("font_name", "Bahnschrift Condensed"))
+        font_name = str(config.get("font_name", "Segoe UI"))
 
         def line_height(size: int) -> float:
             font = QFont(font_name)
@@ -594,7 +658,7 @@ class WheelGroup(QWidget):
         if brake_rows:
             brake_height = max(brake_height, round(
                 sum(line_height(size) for size in brake_rows)
-                + 2 * max(1, round(2 * s))
+                + 2 * brake_padding
             ))
         self.tyre_frame.setFixedSize(
             tyre_width,
@@ -1224,10 +1288,10 @@ class TyresWidget(QWidget):
             36.0,
             float(self.config.get("tyre_base_width", 70)),
         )
-        brake_base_width = max(
-            22.0,
-            float(self.config.get("brake_base_width", 38)),
-        )
+        # A caixa do freio pode alargar pelo texto medido (fonte,
+        # unidade, sinal/dígitos); a escala do painel inteiro tem
+        # de contar essa largura real, senão o conjunto estoura.
+        brake_base_width = tyres_brake_design_width(self.config)
         panel_margin_base = max(
             0.0,
             float(self.config.get("panel_margin", 4.0)),
@@ -1367,7 +1431,7 @@ class TyresWidget(QWidget):
         font_name = str(
             self.config.get(
                 "font_name",
-                "Bahnschrift Condensed",
+                "Segoe UI",
             )
         )
         sizes = tyres_font_sizes(self.config, scale)
@@ -1375,35 +1439,28 @@ class TyresWidget(QWidget):
         main_size = sizes["main"]
         detail_size = sizes["detail"]
         brake_size = sizes["brake"]
-        # Fit medido com fator comum: composto, detalhe (L/C/R,
-        # pressao, carcaca) e freio medidos no texto/fonte reais
-        # contra a largura do bloco; fonte diferente/larga encolhe
-        # todos pelo mesmo tanto em vez de cortar.
+        # Fit medido com fator comum: composto e detalhe (L/C/R,
+        # pressao, carcaca) medidos no texto/fonte reais contra a
+        # largura do bloco; fonte diferente/larga encolhe todos pelo
+        # mesmo tanto em vez de cortar. O freio tem ajuste próprio
+        # abaixo, contra a largura útil da caixinha dele.
         tyre_width = max(1.0, float(
             self.config.get("tyre_base_width", 70) or 70) * scale)
-        brake_width = max(1.0, float(
-            self.config.get("brake_base_width", 38) or 38) * scale)
 
-        def measured(size: int, text: str) -> float:
-            font = QFont(font_name)
-            font.setBold(True)
-            font.setPixelSize(max(1, size))
-            return measure_text_width(
-                apply_tabular_numbers(font), text)
+        def measured(size: int, text: str, weight: int = 700) -> float:
+            return _tyres_measured_width(font_name, size, text, weight)
 
         compound_text = (
             self.compound_label.text()
             or "DIANTEIRO INTERMEDIATE  |  TRASEIRO INTERMEDIATE"
         )
         checks = [
-            (measured(wear_size, "100%"), tyre_width),
-            (measured(main_size, "888.8"), tyre_width),
+            (measured(wear_size, "100%", 900), tyre_width),
+            (measured(main_size, "888.8", 900), tyre_width),
             (measured(detail_size, "L 888  C 888  R 888"), tyre_width),
             (measured(detail_size, "888 kPa"), tyre_width),
             (measured(detail_size, "CAR 888°"), tyre_width),
-            (measured(brake_size, "8888"), brake_width),
-            (measured(detail_size, "100%"), brake_width),
-            (measured(wear_size, compound_text),
+            (measured(wear_size, compound_text, 900),
              max(1.0, self.width() - 2 * tyres_panel_margin(
                  self.config, scale))),
         ]
@@ -1416,6 +1473,47 @@ class TyresWidget(QWidget):
             main_size = wear_size
             detail_size = max(1, round(detail_size * factor))
             brake_size = max(1, round(brake_size * factor))
+
+        # Freio: a caixa já alargou pelo texto medido no desenho;
+        # esta é a trava final contra arredondamento em escala
+        # pequena/extrema. Mede os modelos da unidade escolhida
+        # (sinal, 4 dígitos, sufixo) no peso 900 do stylesheet e
+        # contra a largura útil real (caixa - respiro - borda),
+        # descendo 1px por vez até caber de verdade.
+        frame_widths = [
+            group.brake_frame.width()
+            for group in self.wheel_groups
+            if group.brake_frame.width() > 0
+        ]
+        brake_frame_width = (
+            min(frame_widths)
+            if frame_widths
+            else tyres_brake_design_width(self.config) * scale
+        )
+        brake_inner = tyres_brake_inner_width(brake_frame_width, scale)
+
+        def fitted_brake_size(
+            size: int,
+            texts: tuple[str, ...],
+            weight: int,
+        ) -> int:
+            fitted = max(1, int(size))
+            while fitted > 1 and max(
+                measured(fitted, text, weight) for text in texts
+            ) > brake_inner:
+                fitted -= 1
+            return fitted
+
+        brake_size = fitted_brake_size(
+            brake_size,
+            tyres_brake_temperature_models(self.config),
+            900,
+        )
+        brake_detail_size = fitted_brake_size(
+            detail_size,
+            ("100%",),
+            700,
+        )
         radius = max(
             4,
             round(tokens.border_radius * scale),
@@ -1534,7 +1632,7 @@ class TyresWidget(QWidget):
 
             QLabel#BrakePressureLabel {{
                 color: {text};
-                font-size: {detail_size}px;
+                font-size: {brake_detail_size}px;
                 font-weight: bold;
             }}
 
