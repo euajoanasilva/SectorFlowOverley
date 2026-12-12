@@ -1158,6 +1158,8 @@ class DeltaRenderer:
             fastest.country_code,
             max(1, round(flag_rect.width())),
             max(1, round(flag_rect.height())),
+            # Globinho na cor das letras da faixa (tema/fonte).
+            text_color=on_strip,
         )
         if flag is not None:
             painter.save()

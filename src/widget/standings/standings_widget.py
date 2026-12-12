@@ -1851,6 +1851,8 @@ class StandingsWidget(QWidget):
                 row.country_code,
                 max_width,
                 max_height,
+                # Globinho na cor das letras do widget (tema/fonte).
+                text_color=colors.get("text", "#FFFFFF"),
             )
             if pixmap is not None:
                 fitted = QRectF(
@@ -1862,7 +1864,7 @@ class StandingsWidget(QWidget):
                 painter.drawPixmap(fitted, pixmap, QRectF(pixmap.rect()))
             else:
                 painter.setFont(self._font(0.70, False, emoji=True))
-                painter.setPen(QColor("#FFFFFF"))
+                painter.setPen(QColor(colors.get("text", "#FFFFFF")))
                 painter.drawText(
                     rect,
                     Qt.AlignmentFlag.AlignCenter,

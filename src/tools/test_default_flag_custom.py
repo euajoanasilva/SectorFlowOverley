@@ -81,7 +81,14 @@ class DefaultFlagModeTests(unittest.TestCase):
         source = _source("src/widget/standings/standings_assets.py")
         self.assertIn('default_flag_mode(self.config) == "globe"', source)
         self.assertIn("_globe_pixmap", source)
-        self.assertIn("\\U0001F310", source)
+        # Globinho vetorial na cor do texto, sem emoji azul fixo.
+        self.assertNotIn("Segoe UI Emoji", source)
+        self.assertIn("drawEllipse", source)
+        self.assertIn("text_color", source)
+        standings = _source("src/widget/standings/standings_widget.py")
+        self.assertIn('text_color=colors.get("text"', standings)
+        delta = _source("src/widget/delta/delta_renderer.py")
+        self.assertIn("text_color=on_strip", delta)
         # Trocar modo/imagem limpa o cache da padrao.
         self.assertIn("default_flag_mode(self.config),", source)
 

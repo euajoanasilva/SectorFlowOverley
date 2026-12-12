@@ -23,8 +23,8 @@ from typing import Any
 from src.widget.base.config_defaults import config_bool, default_flag_mode
 from src.ui.performance import BoundedCache
 
-from PySide6.QtCore import QObject, Qt, QUrl
-from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
+from PySide6.QtCore import QObject, QRectF, Qt, QUrl
+from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtNetwork import (
     QNetworkAccessManager,
     QNetworkReply,
@@ -398,13 +398,14 @@ class CountryFlagStore(QObject):
         code: str,
         width: int,
         height: int,
+        text_color: Any = None,
     ) -> QPixmap | None:
         width = max(1, int(width))
         height = max(1, int(height))
         iso = country_code(nationality, code)
         if len(iso) != 2 or not iso.isalpha():
-            # Pais nao identificado: bandeira padrao da Joana.
-            return self._default_pixmap(width, height)
+            # Pais nao identificado: bandeira padrao escolhida.
+            return self._default_pixmap(width, height, text_color)
         iso = iso.upper()
         cache_key = (iso, width, height)
         cached = self._pixmaps.get(cache_key)
@@ -427,7 +428,7 @@ class CountryFlagStore(QObject):
                     # da Joana ate a proxima tentativa. Enquanto o
                     # primeiro download esta a caminho, quem chama
                     # mostra o emoji do pais, sem piscar a padrao.
-                    return self._default_pixmap(width, height)
+                    return self._default_pixmap(width, height, text_color)
                 return None
 
         return self._scaled(source, cache_key, width, height)
@@ -456,14 +457,16 @@ class CountryFlagStore(QObject):
             self._pixmaps.popitem(last=False)
         return scaled
 
-    def _default_pixmap(self, width: int, height: int) -> QPixmap | None:
+    def _default_pixmap(
+        self, width: int, height: int, text_color: Any = None
+    ) -> QPixmap | None:
         if not config_bool(self.config.get("use_flag_images", True), True):
             return None
         if default_flag_mode(self.config) == "globe":
             # Usuario desativou a bandeira padrao: globinho terrestre
             # no lugar dela, tambem quando o pais e conhecido mas a
             # bandeira nao baixou (quem chama nao precisa decidir).
-            return self._globe_pixmap(width, height)
+            return self._globe_pixmap(width, height, text_color)
         cache_key = (self._DEFAULT_KEY, width, height)
         cached = self._pixmaps.get(cache_key)
         if cached is not None:
@@ -490,8 +493,17 @@ class CountryFlagStore(QObject):
             self._originals[self._DEFAULT_KEY] = source
         return self._scaled(source, cache_key, width, height)
 
-    def _globe_pixmap(self, width: int, height: int) -> QPixmap | None:
-        cache_key = ("__globe__", width, height)
+    def _globe_pixmap(
+        self, width: int, height: int, text_color: Any = None
+    ) -> QPixmap | None:
+        # Globinho VETORIAL na cor do texto do widget (branco no
+        # tema padrao), acompanhando tema e personalizacao da fonte:
+        # nada de emoji azul fixo. Quem chama passa a cor atual das
+        # letras; sem cor, branco.
+        color = QColor(text_color) if text_color else QColor("#FFFFFF")
+        if not color.isValid():
+            color = QColor("#FFFFFF")
+        cache_key = ("__globe__", width, height, color.name(QColor.NameFormat.HexArgb))
         cached = self._pixmaps.get(cache_key)
         if cached is not None:
             self._pixmaps.move_to_end(cache_key)
@@ -500,12 +512,38 @@ class CountryFlagStore(QObject):
         pixmap.fill(QColor(0, 0, 0, 0))
         painter = QPainter(pixmap)
         try:
-            font = QFont("Segoe UI Emoji")
-            font.setPixelSize(max(8, int(min(width, height) * 0.92)))
-            painter.setFont(font)
-            painter.setPen(QColor("#FFFFFF"))
-            painter.drawText(
-                pixmap.rect(), Qt.AlignmentFlag.AlignCenter, "\U0001F310"
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            diameter = min(width, height) * 0.92
+            center_x, center_y = width / 2.0, height / 2.0
+            pen = QPen(color, max(1.2, diameter * 0.07))
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            outer = QRectF(
+                center_x - diameter / 2.0,
+                center_y - diameter / 2.0,
+                diameter,
+                diameter,
+            )
+            painter.drawEllipse(outer)
+            # Meridiano central (elipse vertical) e paralelo
+            # (elipse horizontal achatada), como no globinho.
+            painter.drawEllipse(
+                QRectF(
+                    center_x - diameter * 0.22,
+                    center_y - diameter / 2.0,
+                    diameter * 0.44,
+                    diameter,
+                )
+            )
+            painter.drawEllipse(
+                QRectF(
+                    center_x - diameter / 2.0,
+                    center_y - diameter * 0.22,
+                    diameter,
+                    diameter * 0.44,
+                )
             )
         finally:
             painter.end()
