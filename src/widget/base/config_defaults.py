@@ -522,6 +522,7 @@ FUEL_TIME_COLOR_DEFAULTS: dict[str, str] = {
     "border": "#FFFFFF",
     "accent": "#FFD21F",
     "title": "#FFFFFF",
+    "status": "#E8E8E8",
     "text": "#FFFFFF",
     "muted": "#E8E8E8",
     "good": "#00FF88",

@@ -59,10 +59,12 @@ class FuelTimeWidget(QWidget):
 
         # Moldura da base: raio/borda do tema e fundo com piso de
         # opacidade (este widget não tem chave para desligar o fundo).
-        draw_panel(
-            painter, QRectF(1, 1, self.width() - 2, self.height() - 2), tokens,
-            fill=background.name(QColor.NameFormat.HexArgb),
-        )
+        if config_bool(self.config.get("background_enabled", True), True):
+            draw_panel(
+                painter, QRectF(1, 1, self.width() - 2, self.height() - 2), tokens,
+                fill=background.name(QColor.NameFormat.HexArgb),
+                radius=float(self.config.get("border_radius", tokens.border_radius)),
+            )
 
         margin = max(int(SPACING_SM), int(min(self.width(), self.height()) * 0.045))
         area = self.rect().adjusted(margin, margin, -margin, -margin)
@@ -70,8 +72,8 @@ class FuelTimeWidget(QWidget):
         font = painter.font()
         font.setFamily(str(self.config.get("font_name", tokens.font_family)))
         apply_tabular_numbers(font)
-        font.setBold(True)
-        font.setPixelSize(max(11, int(title_height * 0.52)))
+        font.setBold(config_bool(self.config.get("title_bold", True), True))
+        font.setPixelSize(max(11, int(title_height * float(self.config.get("title_font_scale", 0.52)))))
         painter.setFont(font)
         painter.setPen(QColor(colors.get("title", tokens.text)))
         draw_text_legible(painter,
@@ -81,17 +83,17 @@ class FuelTimeWidget(QWidget):
         )
 
         status = f"{self.data.sample_count}/{int(self.config.get('average_laps', 5))} VOLTAS"
-        font.setPixelSize(max(8, int(title_height * 0.42)))
-        font.setBold(True)
+        font.setPixelSize(max(8, int(title_height * float(self.config.get("status_font_scale", 0.42)))))
+        font.setBold(config_bool(self.config.get("status_bold", True), True))
         painter.setFont(font)
-        painter.setPen(muted)
+        painter.setPen(QColor(colors.get("status", muted.name())))
         draw_text_legible(painter,
             QRectF(area.left() + area.width() * 0.55, area.top(), area.width() * 0.45 - 4, title_height),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
             status,
         )
 
-        accent_width = max(1.0, title_height * 0.07)
+        accent_width = max(1.0, title_height * 0.07 * float(self.config.get("accent_width_scale", 1.0)))
         painter.setPen(QPen(QColor(0, 0, 0, 170), accent_width + 2.0))
         painter.drawLine(area.left(), area.top() + title_height, area.right(), area.top() + title_height)
         painter.setPen(QPen(accent, accent_width))
@@ -115,7 +117,7 @@ class FuelTimeWidget(QWidget):
                 )
             )
 
-        gap = max(3.0, area.width() * 0.008)
+        gap = max(3.0, area.width() * 0.008) * float(self.config.get("row_gap_scale", 1.0))
         y = area.top() + title_height + gap
         row_height = max(18, (area.bottom() - y - gap * (len(rows) - 1)) / max(1, len(rows)))
         half_width = (area.width() - gap) / 2
@@ -126,10 +128,11 @@ class FuelTimeWidget(QWidget):
                 (area.left() + half_width + gap, right_label, right_value),
             ):
                 box = QRectF(x, y, half_width, row_height)
-                painter.setPen(QPen(panel_border, 1))
-                painter.setBrush(panel)
-                cell_radius = min(BADGE_RADIUS, box.height() / 2.0)
-                painter.drawRoundedRect(box, cell_radius, cell_radius)
+                if config_bool(self.config.get("row_backgrounds", True), True):
+                    painter.setPen(QPen(panel_border, 1))
+                    painter.setBrush(panel)
+                    cell_radius = min(BADGE_RADIUS, box.height() / 2.0)
+                    painter.drawRoundedRect(box, cell_radius, cell_radius)
 
                 marker = QRectF(
                     box.left() + 1, box.top() + 4,
@@ -139,8 +142,8 @@ class FuelTimeWidget(QWidget):
                 painter.setBrush(accent)
                 painter.drawRoundedRect(marker, 1, 1)
 
-                font.setPixelSize(max(7, int(row_height * 0.31)))
-                font.setBold(True)
+                font.setPixelSize(max(7, int(row_height * float(self.config.get("label_font_scale", 0.31)))))
+                font.setBold(config_bool(self.config.get("label_bold", True), True))
                 painter.setFont(font)
                 painter.setPen(muted)
                 draw_text_legible(painter,
@@ -149,8 +152,8 @@ class FuelTimeWidget(QWidget):
                     label,
                 )
 
-                font.setPixelSize(max(9, int(row_height * 0.43)))
-                font.setBold(True)
+                font.setPixelSize(max(9, int(row_height * float(self.config.get("value_font_scale", 0.43)))))
+                font.setBold(config_bool(self.config.get("value_bold", True), True))
                 painter.setFont(font)
                 value_color = text
                 if label == "PIT EM" and data.pit_in_laps is not None:

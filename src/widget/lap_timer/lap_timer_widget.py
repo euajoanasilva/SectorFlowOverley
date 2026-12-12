@@ -152,7 +152,7 @@ class LapTimerWidget(QWidget):
         apply_tabular_numbers(font)
         title_h = max(20, int(area.height() * 0.13))
         font.setPixelSize(max(10, int(title_h * float(self.config.get("title_font_scale", 0.52)))))
-        font.setBold(True)
+        font.setBold(config_bool(self.config.get("title_bold", True), True))
         p.setFont(font)
         p.setPen(QColor(colors.get("title", "#F4F6F8")))
         draw_text_legible(p, QRectF(area.left(), area.top(), area.width() * 0.58, title_h), Qt.AlignmentFlag.AlignVCenter, "LAP TIMER")
@@ -163,7 +163,8 @@ class LapTimerWidget(QWidget):
             position_parts.append(f"P {d.position}/{d.field_count}")
         if config_bool(self.config.get("show_class_position", True), True) and d.class_position:
             position_parts.append(f"C {d.class_position}/{d.class_count}")
-        font.setPixelSize(max(8, int(title_h * 0.40)))
+        font.setPixelSize(max(8, int(title_h * float(self.config.get("position_font_scale", 0.40)))))
+        font.setBold(config_bool(self.config.get("position_bold", True), True))
         p.setFont(font)
         p.setPen(QColor(colors.get("muted", "#A7B0BA")))
         draw_text_legible(p, QRectF(area.left() + area.width() * 0.42, area.top(), area.width() * 0.58, title_h), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, "   ".join(position_parts))
@@ -174,7 +175,7 @@ class LapTimerWidget(QWidget):
         p.drawLine(area.left(), area.top() + title_h, area.right(), area.top() + title_h)
 
         rows = self._rows()
-        gap = max(2.0, area.height() * 0.009)
+        gap = max(2.0, area.height() * 0.009) * float(self.config.get("row_gap_scale", 1.0))
         y = area.top() + title_h + gap
         row_h = max(16.0, (area.bottom() - y - gap * max(0, len(rows) - 1)) / max(1, len(rows)))
         color_map = {
@@ -195,13 +196,13 @@ class LapTimerWidget(QWidget):
                 p.setBrush(opaque_enough(str(row_background)))
                 row_radius = min(BADGE_RADIUS, box.height() / 2.0)
                 p.drawRoundedRect(box, row_radius, row_radius)
-            font.setBold(False)
+            font.setBold(config_bool(self.config.get("label_bold", False), False))
             font.setPixelSize(max(7, int(row_h * float(self.config.get("label_font_scale", 0.28)))))
             p.setFont(font)
             label_color = colors.get("text", "#F4F6F8") if role == "current" else colors.get("muted", "#A7B0BA")
             p.setPen(QColor(label_color))
             draw_text_legible(p, box.adjusted(max(6, row_h * .18), 0, -box.width() * .52, 0), Qt.AlignmentFlag.AlignVCenter, label)
-            font.setBold(True)
+            font.setBold(config_bool(self.config.get("value_bold", True), True))
             font.setPixelSize(max(10, int(row_h * float(self.config.get("value_font_scale", 0.46)))))
             p.setFont(font)
             p.setPen(QColor(color_map.get(role, color_map["text"])))
