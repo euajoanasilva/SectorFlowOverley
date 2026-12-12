@@ -88,24 +88,82 @@ def tyres_wear_font_size(
     return max(1, round(base_font * wear_scale * max(0.05, float(scale))))
 
 
+# Cada texto do Tyres tem fonte e tamanho próprios no editor
+# (``<elemento>_font_name`` / ``<elemento>_font_size``). Sem a chave
+# nova, o tamanho deriva da configuração antiga (``font_size`` +
+# ``wear_font_scale``) e a família de ``font_name``, então o visual
+# de quem já usa não muda até a pessoa ajustar um elemento.
+TYRES_FONT_ELEMENTS = (
+    "tyre_temp",
+    "brake_temp",
+    "wear",
+    "pressure",
+    "surface",
+    "position",
+    "detail",
+    "brake_pressure",
+    "compound",
+    "status",
+)
+
+# Tamanho legado (escala 1) de cada elemento, como fração da fonte
+# base antiga; ``None`` = segue o desgaste (``wear_font_scale``).
+_TYRES_LEGACY_FONT_RATIO: dict[str, float | None] = {
+    "tyre_temp": None,
+    "brake_temp": 0.72,
+    "wear": None,
+    "pressure": 0.55,
+    "surface": 0.55,
+    "position": 0.55,
+    "detail": 0.55,
+    "brake_pressure": 0.55,
+    "compound": None,
+    "status": None,
+}
+
+
+def tyres_font_name(config: dict[str, Any], element: str) -> str:
+    """Família do elemento, caindo para a fonte geral antiga."""
+    name = str(config.get(f"{element}_font_name") or "").strip()
+    if name:
+        return name
+    return str(config.get("font_name") or "Segoe UI")
+
+
 def tyres_font_sizes(
     config: dict[str, Any],
     scale: float,
 ) -> dict[str, int]:
-    """Tamanhos (desgaste/principal, detalhe, freio) na escala atual."""
+    """Tamanhos de cada texto na escala atual.
+
+    Chave própria (``<elemento>_font_size``, tamanho de desenho na
+    escala 1) vence; sem ela vale a derivação antiga, para a
+    configuração salva continuar com o mesmo visual.
+    """
     try:
         base_font = max(1, int(config.get("font_size", 14)))
     except (TypeError, ValueError):
         base_font = 14
     s = max(0.05, float(scale))
     wear = tyres_wear_font_size(config, base_font, s)
-    return {
-        "base": base_font,
-        "wear": wear,
-        "main": wear,
-        "detail": max(1, round(base_font * 0.55 * s)),
-        "brake": max(1, round(base_font * 0.72 * s)),
-    }
+    sizes: dict[str, int] = {"base": base_font}
+    for element in TYRES_FONT_ELEMENTS:
+        try:
+            own = float(config.get(f"{element}_font_size") or 0)
+        except (TypeError, ValueError):
+            own = 0.0
+        if own > 0:
+            sizes[element] = max(1, round(own * s))
+            continue
+        ratio = _TYRES_LEGACY_FONT_RATIO[element]
+        sizes[element] = (
+            wear if ratio is None
+            else max(1, round(base_font * ratio * s))
+        )
+    # Apelidos antigos para quem já lia estas chaves.
+    sizes["main"] = sizes["tyre_temp"]
+    sizes["brake"] = sizes["brake_temp"]
+    return sizes
 
 
 def tyres_brake_temperature_models(
@@ -163,14 +221,17 @@ def tyres_brake_design_width(config: dict[str, Any]) -> float:
     except (TypeError, ValueError):
         configured = 38.0
     sizes = tyres_font_sizes(config, 1.0)
-    font_name = str(config.get("font_name", "Segoe UI"))
     need = max(
-        _tyres_measured_width(font_name, sizes["brake"], model, 900)
+        _tyres_measured_width(
+            tyres_font_name(config, "brake_temp"),
+            sizes["brake_temp"], model, 900)
         for model in tyres_brake_temperature_models(config)
     )
     need = max(
         need,
-        _tyres_measured_width(font_name, sizes["detail"], "100%", 700),
+        _tyres_measured_width(
+            tyres_font_name(config, "brake_pressure"),
+            sizes["brake_pressure"], "100%", 700),
     )
     # Respiro (2px de cada lado na escala 1) + borda (1px de cada
     # lado) + folga para arredondamento em escalas pequenas, onde o
@@ -622,42 +683,42 @@ class WheelGroup(QWidget):
         # altura passa a ser pelo menos a soma das linhas visiveis
         # medidas na fonte real.
         sizes = tyres_font_sizes(config, s)
-        font_name = str(config.get("font_name", "Segoe UI"))
 
-        def line_height(size: int) -> float:
-            font = QFont(font_name)
+        def line_height(element: str) -> float:
+            font = QFont(tyres_font_name(config, element))
             font.setBold(True)
-            font.setPixelSize(max(1, size))
+            font.setPixelSize(max(1, sizes[element]))
             return measure_text_height(apply_tabular_numbers(font))
 
         tyre_rows = [
-            (self.position_label, sizes["detail"]),
-            (self.main_temp_label, sizes["main"]),
-            (self.surface_label, sizes["detail"]),
-            (self.pressure_label, sizes["detail"]),
-            (self.carcass_label, sizes["detail"]),
-            (self.optimal_label, sizes["detail"]),
-            (self.advanced_label, sizes["detail"]),
-            (self.status_label, sizes["wear"]),
+            (self.position_label, "position"),
+            (self.main_temp_label, "tyre_temp"),
+            (self.surface_label, "surface"),
+            (self.pressure_label, "pressure"),
+            (self.carcass_label, "detail"),
+            (self.optimal_label, "detail"),
+            (self.advanced_label, "detail"),
+            (self.status_label, "status"),
         ]
         visible_rows = [
-            size for label, size in tyre_rows if not label.isHidden()
+            element for label, element in tyre_rows
+            if not label.isHidden()
         ]
         if visible_rows:
             tyre_height = max(tyre_height, round(
-                sum(line_height(size) for size in visible_rows)
+                sum(line_height(element) for element in visible_rows)
                 + max(0, round(1 * s)) * (len(visible_rows) - 1)
                 + 2 * tyre_padding
             ))
         brake_rows = [
-            size for label, size in (
-                (self.brake_temp_label, sizes["brake"]),
-                (self.brake_pressure_label, sizes["detail"]),
+            element for label, element in (
+                (self.brake_temp_label, "brake_temp"),
+                (self.brake_pressure_label, "brake_pressure"),
             ) if not label.isHidden()
         ]
         if brake_rows:
             brake_height = max(brake_height, round(
-                sum(line_height(size) for size in brake_rows)
+                sum(line_height(element) for element in brake_rows)
                 + 2 * brake_padding
             ))
         self.tyre_frame.setFixedSize(
@@ -1428,58 +1489,76 @@ class TyresWidget(QWidget):
             "warning",
             "#FF5E6B",
         )
-        font_name = str(
-            self.config.get(
-                "font_name",
-                "Segoe UI",
-            )
-        )
+        # Fontes separadas por texto: cada elemento mede o próprio
+        # modelo na própria família/tamanho e encolhe sozinho até
+        # caber na largura dele. Aumentar o freio não encolhe o
+        # pneu, e aumentar o pneu não deixa o freio pequeno.
         sizes = tyres_font_sizes(self.config, scale)
-        wear_size = sizes["wear"]
-        main_size = sizes["main"]
-        detail_size = sizes["detail"]
-        brake_size = sizes["brake"]
-        # Fit medido com fator comum: composto e detalhe (L/C/R,
-        # pressao, carcaca) medidos no texto/fonte reais contra a
-        # largura do bloco; fonte diferente/larga encolhe todos pelo
-        # mesmo tanto em vez de cortar. O freio tem ajuste próprio
-        # abaixo, contra a largura útil da caixinha dele.
+        families = {
+            element: tyres_font_name(self.config, element)
+            for element in TYRES_FONT_ELEMENTS
+        }
         tyre_width = max(1.0, float(
             self.config.get("tyre_base_width", 70) or 70) * scale)
-
-        def measured(size: int, text: str, weight: int = 700) -> float:
-            return _tyres_measured_width(font_name, size, text, weight)
-
+        unit = normalize_temperature_unit(
+            self.config.get("temperature_unit", "C"))
+        suffix = {"C": "°", "K": "K", "F": "°F"}[unit]
         compound_text = (
             self.compound_label.text()
             or "DIANTEIRO INTERMEDIATE  |  TRASEIRO INTERMEDIATE"
         )
-        checks = [
-            (measured(wear_size, "100%", 900), tyre_width),
-            (measured(main_size, "888.8", 900), tyre_width),
-            (measured(detail_size, "L 888  C 888  R 888"), tyre_width),
-            (measured(detail_size, "888 kPa"), tyre_width),
-            (measured(detail_size, "CAR 888°"), tyre_width),
-            (measured(wear_size, compound_text, 900),
-             max(1.0, self.width() - 2 * tyres_panel_margin(
-                 self.config, scale))),
-        ]
-        factor = min(
-            common_fit_factor([need], available)
-            for need, available in checks
+        panel_width = max(
+            1.0,
+            self.width()
+            - 2 * tyres_panel_margin(self.config, scale),
         )
-        if factor < 1.0:
-            wear_size = max(1, round(wear_size * factor))
-            main_size = wear_size
-            detail_size = max(1, round(detail_size * factor))
-            brake_size = max(1, round(brake_size * factor))
+        models: dict[str, tuple[tuple[str, ...], float, int]] = {
+            "wear": (("100%",), tyre_width, 900),
+            "tyre_temp": ((f"-888.8{suffix}",), tyre_width, 900),
+            "surface": (
+                (f"L 888{suffix}  C 888{suffix}  R 888{suffix}",),
+                tyre_width, 700),
+            "pressure": (("8888 kPa",), tyre_width, 700),
+            "position": (("FL  W",), tyre_width, 900),
+            "detail": (
+                (f"CAR -888{suffix}", f"OPT -888{suffix}"),
+                tyre_width, 700),
+            "compound": ((compound_text,), panel_width, 900),
+            "status": (("DETACHED",), tyre_width, 900),
+        }
 
-        # Freio: a caixa já alargou pelo texto medido no desenho;
-        # esta é a trava final contra arredondamento em escala
-        # pequena/extrema. Mede os modelos da unidade escolhida
-        # (sinal, 4 dígitos, sufixo) no peso 900 do stylesheet e
-        # contra a largura útil real (caixa - respiro - borda),
-        # descendo 1px por vez até caber de verdade.
+        def fitted_size(
+            element: str,
+            texts: tuple[str, ...],
+            available: float,
+            weight: int,
+        ) -> int:
+            fitted = max(1, int(sizes[element]))
+            need = max(
+                _tyres_measured_width(
+                    families[element], fitted, text, weight)
+                for text in texts
+            )
+            factor = common_fit_factor([need], available)
+            if factor < 1.0:
+                fitted = max(1, int(fitted * factor))
+            while fitted > 1 and max(
+                _tyres_measured_width(
+                    families[element], fitted, text, weight)
+                for text in texts
+            ) > available:
+                fitted -= 1
+            return fitted
+
+        fitted = {
+            element: fitted_size(element, texts, available, weight)
+            for element, (texts, available, weight) in models.items()
+        }
+
+        # Freio: a caixa já alargou pelo texto medido no desenho
+        # (fonte/tamanho próprios do freio); esta é a trava final
+        # contra arredondamento em escala pequena/extrema, contra
+        # a largura útil real (caixa - respiro - borda).
         frame_widths = [
             group.brake_frame.width()
             for group in self.wheel_groups
@@ -1491,29 +1570,14 @@ class TyresWidget(QWidget):
             else tyres_brake_design_width(self.config) * scale
         )
         brake_inner = tyres_brake_inner_width(brake_frame_width, scale)
-
-        def fitted_brake_size(
-            size: int,
-            texts: tuple[str, ...],
-            weight: int,
-        ) -> int:
-            fitted = max(1, int(size))
-            while fitted > 1 and max(
-                measured(fitted, text, weight) for text in texts
-            ) > brake_inner:
-                fitted -= 1
-            return fitted
-
-        brake_size = fitted_brake_size(
-            brake_size,
+        fitted["brake_temp"] = fitted_size(
+            "brake_temp",
             tyres_brake_temperature_models(self.config),
+            brake_inner,
             900,
         )
-        brake_detail_size = fitted_brake_size(
-            detail_size,
-            ("100%",),
-            700,
-        )
+        fitted["brake_pressure"] = fitted_size(
+            "brake_pressure", ("100%",), brake_inner, 700)
         radius = max(
             4,
             round(tokens.border_radius * scale),
@@ -1558,9 +1622,26 @@ class TyresWidget(QWidget):
                 f" border-radius: {card_radius}px;"
             )
         )
+        label_elements = {
+            "CompoundLabel": "compound",
+            "WearLabel": "wear",
+            "PositionLabel": "position",
+            "MainTempLabel": "tyre_temp",
+            "SurfaceLabel": "surface",
+            "PressureLabel": "pressure",
+            "DetailLabel": "detail",
+            "AdvancedLabel": "detail",
+            "BrakeTempLabel": "brake_temp",
+            "BrakePressureLabel": "brake_pressure",
+            "GlobalWarning": "status",
+            "StatusLabel": "status",
+        }
         for label in self.findChildren(QLabel):
+            element = label_elements.get(label.objectName())
+            if element is None:
+                continue
             font = label.font()
-            font.setFamily(font_name)
+            font.setFamily(families[element])
             label.setFont(apply_tabular_numbers(font))
 
         self.setStyleSheet(
@@ -1568,7 +1649,7 @@ class TyresWidget(QWidget):
             TyresWidget {{
                 background: transparent;
                 border: none;
-                font-family: "{font_name}";
+                font-family: "{families['tyre_temp']}";
             }}
 
             QFrame#TyresMainFrame {{
@@ -1585,13 +1666,14 @@ class TyresWidget(QWidget):
                 background: transparent;
                 border: none;
                 color: {text};
-                font-family: "{font_name}";
+                font-family: "{families['tyre_temp']}";
             }}
 
             QLabel#CompoundLabel {{
                 {compound_pill}
                 color: {title};
-                font-size: {wear_size}px;
+                font-family: "{families['compound']}";
+                font-size: {fitted['compound']}px;
                 font-weight: 900;
                 padding: {compound_padding}px;
                 border-bottom: {border_width}px solid {accent};
@@ -1599,53 +1681,73 @@ class TyresWidget(QWidget):
 
             QLabel#WearLabel {{
                 color: {muted};
-                font-size: {wear_size}px;
+                font-family: "{families['wear']}";
+                font-size: {fitted['wear']}px;
                 font-weight: 900;
             }}
 
             QLabel#PositionLabel {{
                 color: {muted};
-                font-size: {detail_size}px;
+                font-family: "{families['position']}";
+                font-size: {fitted['position']}px;
                 font-weight: 900;
             }}
 
             QLabel#MainTempLabel {{
                 color: {text};
-                font-size: {main_size}px;
+                font-family: "{families['tyre_temp']}";
+                font-size: {fitted['tyre_temp']}px;
                 font-weight: 900;
             }}
 
-            QLabel#SurfaceLabel,
-            QLabel#PressureLabel,
+            QLabel#SurfaceLabel {{
+                color: {text};
+                font-family: "{families['surface']}";
+                font-size: {fitted['surface']}px;
+                font-weight: bold;
+            }}
+
+            QLabel#PressureLabel {{
+                color: {text};
+                font-family: "{families['pressure']}";
+                font-size: {fitted['pressure']}px;
+                font-weight: bold;
+            }}
+
             QLabel#DetailLabel,
             QLabel#AdvancedLabel {{
                 color: {text};
-                font-size: {detail_size}px;
+                font-family: "{families['detail']}";
+                font-size: {fitted['detail']}px;
                 font-weight: bold;
             }}
 
             QLabel#BrakeTempLabel {{
                 color: {text};
-                font-size: {brake_size}px;
+                font-family: "{families['brake_temp']}";
+                font-size: {fitted['brake_temp']}px;
                 font-weight: 900;
             }}
 
             QLabel#BrakePressureLabel {{
                 color: {text};
-                font-size: {brake_detail_size}px;
+                font-family: "{families['brake_pressure']}";
+                font-size: {fitted['brake_pressure']}px;
                 font-weight: bold;
             }}
 
             QLabel#GlobalWarning {{
                 {compound_pill}
                 color: {warning};
-                font-size: {wear_size}px;
+                font-family: "{families['status']}";
+                font-size: {fitted['status']}px;
                 font-weight: 900;
             }}
 
             QLabel#StatusLabel {{
                 color: {warning};
-                font-size: {wear_size}px;
+                font-family: "{families['status']}";
+                font-size: {fitted['status']}px;
                 font-weight: 900;
             }}
             """

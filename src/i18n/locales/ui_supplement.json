@@ -151,7 +151,18 @@
     "Cor da borda de edição:": "Edit border color:",
     "Cor de alerta:": "Warning color:",
     "Cor positiva:": "Positive color:",
-    "Largura do destaque:": "Accent width:"
+    "Largura do destaque:": "Accent width:",
+    "Fontes separadas": "Separate fonts",
+    "Temperatura do pneu:": "Tyre temperature:",
+    "Temperatura do freio:": "Brake temperature:",
+    "Desgaste (porcentagem):": "Wear (percentage):",
+    "Pressão:": "Pressure:",
+    "Superfície L/C/R:": "Surface L/C/R:",
+    "Posição da roda:": "Wheel position:",
+    "Detalhes (carcaça/ótima/extra):": "Details (carcass/optimal/extra):",
+    "Pressão do freio:": "Brake pressure:",
+    "Composto:": "Compound:",
+    "Avisos e status:": "Warnings and status:"
   },
   "es": {
     "Quantidade de previsões:": "Cantidad de previsiones:",
@@ -305,7 +316,18 @@
     "Cor da borda de edição:": "Color del borde de edición:",
     "Cor de alerta:": "Color de alerta:",
     "Cor positiva:": "Color positivo:",
-    "Largura do destaque:": "Ancho del acento:"
+    "Largura do destaque:": "Ancho del acento:",
+    "Fontes separadas": "Fuentes separadas",
+    "Temperatura do pneu:": "Temperatura del neumático:",
+    "Temperatura do freio:": "Temperatura del freno:",
+    "Desgaste (porcentagem):": "Desgaste (porcentaje):",
+    "Pressão:": "Presión:",
+    "Superfície L/C/R:": "Superficie I/C/D:",
+    "Posição da roda:": "Posición de la rueda:",
+    "Detalhes (carcaça/ótima/extra):": "Detalles (carcasa/óptima/extra):",
+    "Pressão do freio:": "Presión del freno:",
+    "Composto:": "Compuesto:",
+    "Avisos e status:": "Avisos y estado:"
   },
   "fr": {
     "Quantidade de previsões:": "Nombre de prévisions :",
@@ -459,7 +481,18 @@
     "Cor da borda de edição:": "Couleur de bordure d'édition :",
     "Cor de alerta:": "Couleur d'alerte :",
     "Cor positiva:": "Couleur positive :",
-    "Largura do destaque:": "Largeur d'accent :"
+    "Largura do destaque:": "Largeur d'accent :",
+    "Fontes separadas": "Polices séparées",
+    "Temperatura do pneu:": "Température du pneu :",
+    "Temperatura do freio:": "Température du frein :",
+    "Desgaste (porcentagem):": "Usure (pourcentage) :",
+    "Pressão:": "Pression :",
+    "Superfície L/C/R:": "Surface G/C/D :",
+    "Posição da roda:": "Position de la roue :",
+    "Detalhes (carcaça/ótima/extra):": "Détails (carcasse/optimale/extra) :",
+    "Pressão do freio:": "Pression du frein :",
+    "Composto:": "Gomme :",
+    "Avisos e status:": "Alertes et statut :"
   },
   "it": {
     "Quantidade de previsões:": "Numero di previsioni:",
@@ -613,7 +646,18 @@
     "Cor da borda de edição:": "Colore bordo modifica:",
     "Cor de alerta:": "Colore avviso:",
     "Cor positiva:": "Colore positivo:",
-    "Largura do destaque:": "Larghezza accento:"
+    "Largura do destaque:": "Larghezza accento:",
+    "Fontes separadas": "Caratteri separati",
+    "Temperatura do pneu:": "Temperatura pneumatico:",
+    "Temperatura do freio:": "Temperatura freno:",
+    "Desgaste (porcentagem):": "Usura (percentuale):",
+    "Pressão:": "Pressione:",
+    "Superfície L/C/R:": "Superficie S/C/D:",
+    "Posição da roda:": "Posizione ruota:",
+    "Detalhes (carcaça/ótima/extra):": "Dettagli (carcassa/ottimale/extra):",
+    "Pressão do freio:": "Pressione freno:",
+    "Composto:": "Mescola:",
+    "Avisos e status:": "Avvisi e stato:"
   },
   "de": {
     "Quantidade de previsões:": "Anzahl der Vorhersagen:",
@@ -767,7 +811,18 @@
     "Cor da borda de edição:": "Bearbeitungsrahmenfarbe:",
     "Cor de alerta:": "Warnfarbe:",
     "Cor positiva:": "Positive Farbe:",
-    "Largura do destaque:": "Akzentbreite:"
+    "Largura do destaque:": "Akzentbreite:",
+    "Fontes separadas": "Getrennte Schriften",
+    "Temperatura do pneu:": "Reifentemperatur:",
+    "Temperatura do freio:": "Bremstemperatur:",
+    "Desgaste (porcentagem):": "Verschleiß (Prozent):",
+    "Pressão:": "Druck:",
+    "Superfície L/C/R:": "Oberfläche L/M/R:",
+    "Posição da roda:": "Radposition:",
+    "Detalhes (carcaça/ótima/extra):": "Details (Karkasse/optimal/extra):",
+    "Pressão do freio:": "Bremsdruck:",
+    "Composto:": "Mischung:",
+    "Avisos e status:": "Warnungen und Status:"
   },
   "pl": {
     "Quantidade de previsões:": "Liczba prognoz:",
@@ -921,7 +976,18 @@
     "Cor da borda de edição:": "Kolor obramowania edycji:",
     "Cor de alerta:": "Kolor ostrzeżenia:",
     "Cor positiva:": "Kolor dodatni:",
-    "Largura do destaque:": "Szerokość akcentu:"
+    "Largura do destaque:": "Szerokość akcentu:",
+    "Fontes separadas": "Oddzielne czcionki",
+    "Temperatura do pneu:": "Temperatura opony:",
+    "Temperatura do freio:": "Temperatura hamulca:",
+    "Desgaste (porcentagem):": "Zużycie (procent):",
+    "Pressão:": "Ciśnienie:",
+    "Superfície L/C/R:": "Powierzchnia L/Ś/P:",
+    "Posição da roda:": "Pozycja koła:",
+    "Detalhes (carcaça/ótima/extra):": "Szczegóły (osnowa/optymalna/dodatkowe):",
+    "Pressão do freio:": "Ciśnienie hamulca:",
+    "Composto:": "Mieszanka:",
+    "Avisos e status:": "Ostrzeżenia i status:"
   },
   "ko": {
     "Quantidade de previsões:": "예보 개수:",
@@ -1075,7 +1141,18 @@
     "Cor da borda de edição:": "편집 테두리 색상:",
     "Cor de alerta:": "경고 색상:",
     "Cor positiva:": "긍정 색상:",
-    "Largura do destaque:": "강조 너비:"
+    "Largura do destaque:": "강조 너비:",
+    "Fontes separadas": "개별 글꼴",
+    "Temperatura do pneu:": "타이어 온도:",
+    "Temperatura do freio:": "브레이크 온도:",
+    "Desgaste (porcentagem):": "마모 (퍼센트):",
+    "Pressão:": "압력:",
+    "Superfície L/C/R:": "표면 좌/중/우:",
+    "Posição da roda:": "바퀴 위치:",
+    "Detalhes (carcaça/ótima/extra):": "세부 정보 (케이싱/최적/추가):",
+    "Pressão do freio:": "브레이크 압력:",
+    "Composto:": "컴파운드:",
+    "Avisos e status:": "경고 및 상태:"
   },
   "zh_CN": {
     "Quantidade de previsões:": "预报数量：",
@@ -1229,6 +1306,17 @@
     "Cor da borda de edição:": "编辑边框颜色：",
     "Cor de alerta:": "警告颜色：",
     "Cor positiva:": "正向颜色：",
-    "Largura do destaque:": "强调宽度："
+    "Largura do destaque:": "强调宽度：",
+    "Fontes separadas": "单独字体",
+    "Temperatura do pneu:": "轮胎温度：",
+    "Temperatura do freio:": "刹车温度：",
+    "Desgaste (porcentagem):": "磨损（百分比）：",
+    "Pressão:": "压力：",
+    "Superfície L/C/R:": "胎面左/中/右：",
+    "Posição da roda:": "车轮位置：",
+    "Detalhes (carcaça/ótima/extra):": "细节（胎体/最佳/额外）：",
+    "Pressão do freio:": "刹车压力：",
+    "Composto:": "配方：",
+    "Avisos e status:": "警告与状态："
   }
 }

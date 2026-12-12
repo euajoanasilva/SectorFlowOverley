@@ -44,6 +44,11 @@ from src.widget.base.editor_layout import (
 from src.widget.base.style import apply_editor_style, style_color_button
 from src.widget.base.config_defaults import TYRES_COLOR_DEFAULTS, config_bool
 from src.widget.base.config_defaults import config_bool
+from .tyres_widget import (
+    TYRES_FONT_ELEMENTS,
+    tyres_font_name,
+    tyres_font_sizes,
+)
 
 
 class TyresEditor(QDialog):
@@ -75,7 +80,7 @@ class TyresEditor(QDialog):
             ("Geral", (self._build_data, self._build_units,)),
             ("Temperaturas", (self._build_lmp3_temperature, self._build_lmp2_temperature, self._build_gte_temperature, self._build_gt3_temperature, self._build_hyper_temperature,)),
             ("Alertas", (self._build_thresholds,)),
-            ("Layout e aparência", (self._build_responsive, self._build_appearance,)),
+            ("Layout e aparência", (self._build_responsive, self._build_appearance, self._build_fonts,)),
         ))
 
         actions = QHBoxLayout()
@@ -819,61 +824,6 @@ class TyresEditor(QDialog):
             )
         )
 
-        wear_font_scale = QDoubleSpinBox()
-        # 3 casas: o padrao 1.265 era arredondado para 1.27 ao abrir
-        # o editor (2 casas), mudando o valor salvo sem o usuario mexer.
-        wear_font_scale.setDecimals(3)
-        wear_font_scale.setRange(0.50, 2.00)
-        wear_font_scale.setSingleStep(0.05)
-        wear_font_scale.setValue(
-            float(
-                self.config.get(
-                    "wear_font_scale",
-                    1.265,
-                )
-            )
-        )
-        wear_font_scale.valueChanged.connect(
-            lambda value: self._set(
-                "wear_font_scale",
-                value,
-            )
-        )
-
-        font_name = QComboBox()
-        font_name.addItems(
-            QFontDatabase.families()
-        )
-        prepare_font_combo(
-            font_name,
-            self.config.get("font_name", "Segoe UI"),
-        )
-        font_name.currentTextChanged.connect(
-            lambda value:
-            self._set(
-                "font_name",
-                value,
-            )
-        )
-
-        font_size = QSpinBox()
-        font_size.setRange(8, 36)
-        font_size.setValue(
-            int(
-                self.config.get(
-                    "font_size",
-                    14,
-                )
-            )
-        )
-        font_size.valueChanged.connect(
-            lambda value:
-            self._set(
-                "font_size",
-                value,
-            )
-        )
-
         opacity = QDoubleSpinBox()
         opacity.setRange(0.10, 1.00)
         opacity.setSingleStep(0.05)
@@ -900,18 +850,6 @@ class TyresEditor(QDialog):
         form.addRow(
             "Margem do fundo:",
             panel_margin,
-        )
-        form.addRow(
-            "Fonte do desgaste:",
-            wear_font_scale,
-        )
-        form.addRow(
-            "Fonte:",
-            font_name,
-        )
-        form.addRow(
-            "Fonte base:",
-            font_size,
         )
         form.addRow(
             "Opacidade:",
@@ -969,6 +907,61 @@ class TyresEditor(QDialog):
             group
         )
         self.content_layout.addStretch()
+
+    def _build_fonts(self) -> None:
+        # Fonte e tamanho próprios de cada texto: aumentar o freio
+        # não mexe no pneu e vice-versa. Sem chave própria salva, o
+        # controle nasce no valor derivado da configuração antiga,
+        # então abrir o editor não muda o visual.
+        group = QGroupBox(
+            "Fontes separadas"
+        )
+        form = QFormLayout(group)
+        labels = {
+            "tyre_temp": "Temperatura do pneu:",
+            "brake_temp": "Temperatura do freio:",
+            "wear": "Desgaste (porcentagem):",
+            "pressure": "Pressão:",
+            "surface": "Superfície L/C/R:",
+            "position": "Posição da roda:",
+            "detail": "Detalhes (carcaça/ótima/extra):",
+            "brake_pressure": "Pressão do freio:",
+            "compound": "Composto:",
+            "status": "Avisos e status:",
+        }
+        sizes = tyres_font_sizes(self.config, 1.0)
+        families = QFontDatabase.families()
+        for element in TYRES_FONT_ELEMENTS:
+            combo = QComboBox()
+            combo.addItems(families)
+            prepare_font_combo(
+                combo,
+                tyres_font_name(self.config, element),
+            )
+            combo.currentTextChanged.connect(
+                lambda value, current=element: self._set(
+                    f"{current}_font_name",
+                    value,
+                )
+            )
+            size = QSpinBox()
+            size.setRange(6, 48)
+            size.setSuffix(" px")
+            size.setValue(sizes[element])
+            size.valueChanged.connect(
+                lambda value, current=element: self._set(
+                    f"{current}_font_size",
+                    value,
+                )
+            )
+            row = QHBoxLayout()
+            row.addWidget(combo, 1)
+            row.addWidget(size)
+            form.addRow(labels[element], row)
+
+        self.content_layout.addWidget(
+            group
+        )
 
     def _choose_color(
         self,
