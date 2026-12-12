@@ -1048,5 +1048,16 @@
   "Personalizado": "Custom",
   "Porcentagem grande": "Large percentage",
   "kW com setinha": "kW with arrow",
-  "Painel completo híbrido": "Full hybrid panel"
+  "Painel completo híbrido": "Full hybrid panel",
+  "Energia": "Energy",
+  "Motor e detalhes": "Motor and details",
+  "Títulos das seções:": "Section titles:",
+  "Dentro da bateria": "Inside the battery",
+  "Motor dentro da bateria:": "Motor inside the battery:",
+  "Regeneração dentro da bateria:": "Regeneration inside the battery:",
+  "Diferença dentro da bateria:": "Difference inside the battery:",
+  "Voltas restantes dentro da bateria:": "Laps remaining inside the battery:",
+  "Temperatura dentro da bateria:": "Temperature inside the battery:",
+  "Virtual Energy dentro da bateria:": "Virtual Energy inside the battery:",
+  "Parte vazia da bateria": "Empty part of the battery"
 }

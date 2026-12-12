@@ -1041,5 +1041,16 @@
   "Personalizado": "自定义",
   "Porcentagem grande": "大百分比",
   "kW com setinha": "带箭头的 kW",
-  "Painel completo híbrido": "完整混合面板"
+  "Painel completo híbrido": "完整混合面板",
+  "Energia": "能量",
+  "Motor e detalhes": "电机与详情",
+  "Títulos das seções:": "分区标题：",
+  "Dentro da bateria": "电池内部",
+  "Motor dentro da bateria:": "电池内电机：",
+  "Regeneração dentro da bateria:": "电池内回收：",
+  "Diferença dentro da bateria:": "电池内差异：",
+  "Voltas restantes dentro da bateria:": "电池内剩余圈数：",
+  "Temperatura dentro da bateria:": "电池内温度：",
+  "Virtual Energy dentro da bateria:": "电池内 Virtual Energy：",
+  "Parte vazia da bateria": "电池的空部分"
 }

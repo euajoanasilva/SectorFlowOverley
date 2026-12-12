@@ -1041,5 +1041,16 @@
   "Personalizado": "사용자 지정",
   "Porcentagem grande": "큰 퍼센트",
   "kW com setinha": "화살표 포함 kW",
-  "Painel completo híbrido": "전체 하이브리드 패널"
+  "Painel completo híbrido": "전체 하이브리드 패널",
+  "Energia": "에너지",
+  "Motor e detalhes": "모터 및 세부 정보",
+  "Títulos das seções:": "섹션 제목:",
+  "Dentro da bateria": "배터리 내부",
+  "Motor dentro da bateria:": "배터리 내부 모터:",
+  "Regeneração dentro da bateria:": "배터리 내부 회생:",
+  "Diferença dentro da bateria:": "배터리 내부 차이:",
+  "Voltas restantes dentro da bateria:": "배터리 내부 남은 랩:",
+  "Temperatura dentro da bateria:": "배터리 내부 온도:",
+  "Virtual Energy dentro da bateria:": "배터리 내부 Virtual Energy:",
+  "Parte vazia da bateria": "배터리의 빈 부분"
 }

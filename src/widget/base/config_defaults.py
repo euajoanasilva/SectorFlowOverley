@@ -522,6 +522,7 @@ BATTERY_COLOR_DEFAULTS: dict[str, str] = {
     "mode_idle": "#E8E8E8",
     "bar_background": "#1A1A1A",
     "bar_center": "#FFD21F",
+    "gauge_empty": "#1A1A1A",
     "gauge_border": "#FFFFFF",
     "gauge_terminal": "#E8E8E8",
     "edit_border": "#FFD21F",

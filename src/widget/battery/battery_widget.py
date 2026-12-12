@@ -86,6 +86,7 @@ class BatteryGauge(QWidget):
             str,
         ] = {}
         self.scale = 1.0
+        self.info_lines: list[str] = []
         self.config: dict[str, Any] = {}
         self.setSizePolicy(
             QSizePolicy.Policy.Fixed,
@@ -98,7 +99,9 @@ class BatteryGauge(QWidget):
         motor_state: int,
         config: dict[str, Any],
         scale: float,
+        info_lines: list[str] | None = None,
     ) -> None:
+        self.info_lines = list(info_lines or [])
         self.charge_pct = max(
             0.0,
             min(
@@ -281,7 +284,9 @@ class BatteryGauge(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(
             opaque_enough(
-                str(self.colors.get("bar_background", "#191F26"))
+                str(self.colors.get(
+                    "gauge_empty",
+                    self.colors.get("bar_background", "#1A1A1A")))
             )
         )
         painter.drawRoundedRect(body_rect, radius, radius)
@@ -295,7 +300,7 @@ class BatteryGauge(QWidget):
                 QColor(
                     self.colors.get(
                         "gauge_border",
-                        "#5B6573",
+                        "#FFFFFF",
                     )
                 ),
                 border_width,
@@ -366,6 +371,36 @@ class BatteryGauge(QWidget):
                 max(1.0, 3.0 * s),
                 max(1.0, 3.0 * s),
             )
+
+        # Valores escolhidos dentro do desenho da bateria
+        # (motor/regen kW, diferenca, voltas...), centrados no
+        # corpo e legiveis sobre a carga ou o trilho.
+        if self.info_lines:
+            info_font = QFont(str(
+                self.property("fontFamily") or "Bahnschrift Condensed"))
+            info_font.setBold(True)
+            info_font.setPixelSize(max(1, round(13 * s)))
+            info_font = apply_tabular_numbers(info_font)
+            widest = max(self.info_lines, key=len)
+            while info_font.pixelSize() > 1 and (
+                    measure_text_width(info_font, widest)
+                    > body_w - pad * 2.0
+                    or info_font.pixelSize() * 1.25
+                    * len(self.info_lines) > body_h - pad * 2.0):
+                info_font.setPixelSize(info_font.pixelSize() - 1)
+            painter.setFont(info_font)
+            painter.setPen(QPen(QColor(
+                self.colors.get("text", "#F4F6F8"))))
+            line_h = info_font.pixelSize() * 1.25
+            top = body_y + (body_h - line_h * len(self.info_lines)) / 2.0
+            for index, line in enumerate(self.info_lines):
+                draw_text_legible(
+                    painter,
+                    QRectF(body_x + pad, top + index * line_h,
+                           body_w - pad * 2.0, line_h),
+                    Qt.AlignmentFlag.AlignCenter,
+                    line,
+                )
 
         font = QFont(
             str(
@@ -582,8 +617,12 @@ class MetricCard(QFrame):
         self,
         title: str,
         parent: QWidget | None = None,
+        tier: str = "secondary",
     ) -> None:
         super().__init__(parent)
+        # Hierarquia do painel: volta (primary) > energia
+        # (secondary) > motor/detalhes (detail).
+        self.tier = tier
 
         self.setObjectName(
             "BatteryMetricCard"
@@ -599,7 +638,7 @@ class MetricCard(QFrame):
 
         self.title_label = QLabel(title)
         self.title_label.setObjectName(
-            "BatteryMetricTitle"
+            f"BatteryMetricTitle{tier.capitalize()}"
         )
         self.title_label.setAlignment(
             Qt.AlignmentFlag.AlignCenter
@@ -607,7 +646,7 @@ class MetricCard(QFrame):
 
         self.value_label = QLabel("--")
         self.value_label.setObjectName(
-            "BatteryMetricValue"
+            f"BatteryMetricValue{tier.capitalize()}"
         )
         self.value_label.setAlignment(
             Qt.AlignmentFlag.AlignCenter
@@ -756,98 +795,63 @@ class BatteryWidget(QWidget):
             self.header_layout
         )
 
+        def section(title, grid, extra=None):
+            frame = QFrame()
+            frame.setObjectName("BatterySection")
+            layout = QVBoxLayout(frame)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(2)
+            header = QLabel(title)
+            header.setObjectName("BatterySectionTitle")
+            layout.addWidget(header)
+            layout.addLayout(grid)
+            if extra is not None:
+                layout.addWidget(extra)
+            self.info_layout.addWidget(frame)
+            return frame, header, layout
+
         self.primary_grid = QGridLayout()
-        self.this_card = MetricCard(
-            "THIS LAP"
-        )
-        self.last_card = MetricCard(
-            "LAST LAP"
-        )
-        self.delta_card = MetricCard(
-            "VS LAST"
-        )
-        self.primary_grid.addWidget(
-            self.this_card,
-            0,
-            0,
-        )
-        self.primary_grid.addWidget(
-            self.last_card,
-            0,
-            1,
-        )
-        self.primary_grid.addWidget(
-            self.delta_card,
-            0,
-            2,
-        )
-        self.info_layout.addLayout(
-            self.primary_grid
-        )
+        self.this_card = MetricCard("THIS LAP", tier="primary")
+        self.last_card = MetricCard("LAST LAP", tier="primary")
+        self.delta_card = MetricCard("VS LAST", tier="primary")
+        for column, card in enumerate(
+                (self.this_card, self.last_card, self.delta_card)):
+            self.primary_grid.addWidget(card, 0, column)
+            self.primary_grid.setColumnStretch(column, 1)
+        self.comparison_bar = ComparisonBar()
+        (self.lap_section, self.lap_section_title,
+         self.lap_section_layout) = section(
+            "LAP", self.primary_grid, self.comparison_bar)
 
-        self.comparison_bar = (
-            ComparisonBar()
-        )
-        self.info_layout.addWidget(
-            self.comparison_bar
-        )
-
-        self.secondary_grid = (
-            QGridLayout()
-        )
-        self.drain_card = MetricCard(
-            "DRAIN"
-        )
-        self.regen_card = MetricCard(
-            "REGEN"
-        )
-        self.projected_card = MetricCard(
-            "EST/LAP"
-        )
-        self.laps_card = MetricCard(
-            "LAPS"
-        )
-        self.secondary_grid.addWidget(
-            self.drain_card,
-            0,
-            0,
-        )
-        self.secondary_grid.addWidget(
-            self.regen_card,
-            0,
-            1,
-        )
-        self.secondary_grid.addWidget(
-            self.projected_card,
-            0,
-            2,
-        )
-        self.secondary_grid.addWidget(
-            self.laps_card,
-            0,
-            3,
-        )
-        self.info_layout.addLayout(
-            self.secondary_grid
-        )
+        self.secondary_grid = QGridLayout()
+        self.drain_card = MetricCard("DRAIN")
+        self.regen_card = MetricCard("REGEN")
+        self.projected_card = MetricCard("EST/LAP")
+        self.laps_card = MetricCard("LAPS LEFT")
+        for column, card in enumerate(
+                (self.drain_card, self.regen_card,
+                 self.projected_card, self.laps_card)):
+            self.secondary_grid.addWidget(card, 0, column)
+            self.secondary_grid.setColumnStretch(column, 1)
+        (self.energy_section, self.energy_section_title,
+         self.energy_section_layout) = section(
+            "ENERGY", self.secondary_grid)
 
         self.details_grid = QGridLayout()
-        self.motor_power_card = MetricCard("MOTOR")
-        self.regen_kw_card = MetricCard("REGEN kW")
-        self.motor_temp_card = MetricCard("TEMP")
-        self.virtual_energy_card = MetricCard("VIRTUAL")
-        self.lap_progress_card = MetricCard("LAP")
+        self.motor_power_card = MetricCard("MOTOR", tier="detail")
+        self.regen_kw_card = MetricCard("REGEN kW", tier="detail")
+        self.motor_temp_card = MetricCard("TEMP", tier="detail")
+        self.virtual_energy_card = MetricCard("VIRTUAL", tier="detail")
+        self.lap_progress_card = MetricCard("LAP %", tier="detail")
         for column, card in enumerate(
-            (
-                self.motor_power_card,
-                self.regen_kw_card,
-                self.motor_temp_card,
-                self.virtual_energy_card,
-                self.lap_progress_card,
-            )
-        ):
+                (self.motor_power_card, self.regen_kw_card,
+                 self.motor_temp_card, self.virtual_energy_card,
+                 self.lap_progress_card)):
             self.details_grid.addWidget(card, 0, column)
-        self.info_layout.addLayout(self.details_grid)
+            self.details_grid.setColumnStretch(column, 1)
+        (self.motor_section, self.motor_section_title,
+         self.motor_section_layout) = section(
+            "MOTOR", self.details_grid)
 
         self.apply_config()
         self._render()
@@ -968,14 +972,25 @@ class BatteryWidget(QWidget):
             self.motor_power_card.setVisible(True)
             self.regen_kw_card.setVisible(True)
             self.comparison_bar.setVisible(False)
-        elif model == "full":
-            for card in (self.this_card, self.last_card, self.delta_card,
-                         self.drain_card, self.regen_card,
-                         self.projected_card, self.laps_card,
-                         self.motor_power_card, self.regen_kw_card,
-                         self.motor_temp_card):
-                card.setVisible(True)
-            self.comparison_bar.setVisible(True)
+        # Modelo "full" nao forca mais os blocos: cada bloco segue
+        # o interruptor do editor (escolher o modelo no editor liga
+        # os blocos principais uma vez; depois da para desligar
+        # qualquer um sem trocar de modelo).
+        show_titles = (
+            config_bool(self.config.get("show_section_titles", True), True)
+            and model not in ("percent", "kw_arrow"))
+        for frame, header, cards in (
+                (self.lap_section, self.lap_section_title,
+                 (self.this_card, self.last_card, self.delta_card,
+                  self.comparison_bar)),
+                (self.energy_section, self.energy_section_title,
+                 (self.drain_card, self.regen_card,
+                  self.projected_card, self.laps_card)),
+                (self.motor_section, self.motor_section_title,
+                 tuple(card for card, _, _ in detail_options))):
+            visible = any(not card.isHidden() for card in cards)
+            frame.setVisible(visible)
+            header.setVisible(show_titles and visible)
         optional_widgets = (
             self.comparison_bar,
             self.this_card,
@@ -1118,6 +1133,35 @@ class BatteryWidget(QWidget):
 
         self._render()
 
+    def _gauge_info_lines(self) -> list[str]:
+        """Valores ligados para aparecer dentro da bateria."""
+        data = self.view_data
+        lines = []
+        if config_bool(self.config.get(
+                "gauge_show_motor_power", False), False):
+            lines.append(f"{abs(data.motor_power_kw):.0f} kW")
+        if config_bool(self.config.get(
+                "gauge_show_regen_kw", False), False):
+            lines.append(f"{data.regen_kw:.0f} kW")
+        if config_bool(self.config.get(
+                "gauge_show_delta", False), False):
+            lines.append("--" if data.delta_vs_last_pct is None
+                         else f"{data.delta_vs_last_pct:+.2f}%")
+        if config_bool(self.config.get(
+                "gauge_show_laps_remaining", False), False):
+            lines.append("--" if data.laps_remaining is None
+                         else f"{data.laps_remaining:.1f} L")
+        if config_bool(self.config.get(
+                "gauge_show_motor_temperature", False), False):
+            lines.append(format_temperature_c(
+                data.motor_temp_c,
+                self.config.get("temperature_unit", "C"), 0,
+                bare_degree=True))
+        if config_bool(self.config.get(
+                "gauge_show_virtual_energy", False), False):
+            lines.append(f"{data.virtual_energy_pct:.0f}% VE")
+        return lines
+
     def _render(self) -> None:
         data = self.view_data
         colors = self.config.get(
@@ -1130,6 +1174,7 @@ class BatteryWidget(QWidget):
             data.motor_state,
             self.config,
             self._responsive_scale,
+            self._gauge_info_lines(),
         )
         self.mode_label.setText(
             data.motor_state_text
@@ -1352,10 +1397,14 @@ class BatteryWidget(QWidget):
         )
         self.info_layout.setSpacing(
             max(
-                1,
-                round(4 * s),
+                2,
+                round(7 * s),
             )
         )
+        for layout in (self.lap_section_layout,
+                       self.energy_section_layout,
+                       self.motor_section_layout):
+            layout.setSpacing(max(1, round(2 * s)))
         self.header_layout.setSpacing(
             gap
         )
@@ -1419,6 +1468,7 @@ class BatteryWidget(QWidget):
             self.view_data.motor_state,
             self.config,
             s,
+            self._gauge_info_lines(),
         )
         self.comparison_bar.set_data(
             self.view_data.delta_vs_last_pct,
@@ -1450,7 +1500,11 @@ class BatteryWidget(QWidget):
 
         title_font = font_for(0.88)
         small_font = font_for(0.58)
-        value_font = font_for(0.86)
+        tier_fonts = {
+            "primary": (font_for(0.58), font_for(1.02)),
+            "secondary": (font_for(0.55), font_for(0.90)),
+            "detail": (font_for(0.52), font_for(0.80)),
+        }
         margin = max(1.0, round(12 * scale))
         gap = max(1.0, round(6 * scale))
         card_margin = max(1.0, round(4 * scale))
@@ -1467,9 +1521,11 @@ class BatteryWidget(QWidget):
             if card is self.delta_card and config_bool(
                     self.config.get("show_delta_arrow", True), True):
                 value = "\u25b2 " + value
+            card_title_font, card_value_font = tier_fonts[card.tier]
             return max(
-                measure_text_width(small_font, card.title_label.text()),
-                measure_text_width(value_font, value),
+                measure_text_width(card_title_font,
+                                   card.title_label.text()),
+                measure_text_width(card_value_font, value),
             ) + 2 * card_margin + 2
 
         def row_need(cards) -> float:
@@ -1572,14 +1628,9 @@ class BatteryWidget(QWidget):
                 * scale
             ),
         )
-        value_size = max(
-            1,
-            round(
-                base_font
-                * 0.86
-                * scale
-            ),
-        )
+        value_size = max(1, round(base_font * 0.90 * scale))
+        primary_value_size = max(1, round(base_font * 1.02 * scale))
+        detail_value_size = max(1, round(base_font * 0.80 * scale))
         small_size = max(
             1,
             round(
@@ -1661,15 +1712,41 @@ class BatteryWidget(QWidget):
                 border-radius: {card_radius}px;
             }}
 
-            QLabel#BatteryMetricTitle {{
+            QFrame#BatterySection {{
+                background: transparent;
+                border: none;
+            }}
+
+            QLabel#BatterySectionTitle {{
+                color: {muted};
+                font-size: {max(1, round(base_font * 0.50 * scale))}px;
+                font-weight: 900;
+                letter-spacing: 2px;
+            }}
+
+            QLabel#BatteryMetricTitlePrimary,
+            QLabel#BatteryMetricTitleSecondary,
+            QLabel#BatteryMetricTitleDetail {{
                 color: {muted};
                 font-size: {small_size}px;
                 font-weight: bold;
             }}
 
-            QLabel#BatteryMetricValue {{
+            QLabel#BatteryMetricValuePrimary {{
+                color: {text};
+                font-size: {primary_value_size}px;
+                font-weight: 900;
+            }}
+
+            QLabel#BatteryMetricValueSecondary {{
                 color: {text};
                 font-size: {value_size}px;
+                font-weight: 900;
+            }}
+
+            QLabel#BatteryMetricValueDetail {{
+                color: {text};
+                font-size: {detail_value_size}px;
                 font-weight: 900;
             }}
 

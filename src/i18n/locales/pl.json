@@ -1041,5 +1041,16 @@
   "Personalizado": "Niestandardowy",
   "Porcentagem grande": "Duży procent",
   "kW com setinha": "kW ze strzałką",
-  "Painel completo híbrido": "Pełny panel hybrydowy"
+  "Painel completo híbrido": "Pełny panel hybrydowy",
+  "Energia": "Energia",
+  "Motor e detalhes": "Silnik i szczegóły",
+  "Títulos das seções:": "Tytuły sekcji:",
+  "Dentro da bateria": "Wewnątrz baterii",
+  "Motor dentro da bateria:": "Silnik wewnątrz baterii:",
+  "Regeneração dentro da bateria:": "Rekuperacja wewnątrz baterii:",
+  "Diferença dentro da bateria:": "Różnica wewnątrz baterii:",
+  "Voltas restantes dentro da bateria:": "Pozostałe okrążenia wewnątrz baterii:",
+  "Temperatura dentro da bateria:": "Temperatura wewnątrz baterii:",
+  "Virtual Energy dentro da bateria:": "Virtual Energy wewnątrz baterii:",
+  "Parte vazia da bateria": "Pusta część baterii"
 }

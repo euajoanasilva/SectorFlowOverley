@@ -485,19 +485,27 @@
         "regen": "#55D98A",
         "better": "#55D98A",
         "worse": "#FF5E6B",
-
         "delta_arrow_up": "#FF5E6B",
-        "delta_arrow_down": "#00FF88",        "mode_boost": "#A855F7",
+        "delta_arrow_down": "#00FF88",
+        "mode_boost": "#A855F7",
         "mode_regen": "#55D98A",
         "mode_idle": "#A7B0BA",
         "bar_background": "#12171D",
         "bar_center": "#8B4DFF",
-        "gauge_border": "#26303A",
+        "gauge_border": "#FFFFFF",
         "gauge_terminal": "#A7B0BA",
         "edit_border": "#8B4DFF",
         "accent": "#8B4DFF",
-        "title": "#F4F6F8"
-      }
+        "title": "#F4F6F8",
+        "gauge_empty": "#12171D"
+      },
+      "show_section_titles": true,
+      "gauge_show_motor_power": false,
+      "gauge_show_regen_kw": false,
+      "gauge_show_delta": false,
+      "gauge_show_laps_remaining": false,
+      "gauge_show_motor_temperature": false,
+      "gauge_show_virtual_energy": false
     },
     "map": {
       "enabled": false,
@@ -1764,18 +1772,19 @@
         "regen": "#55D98A",
         "better": "#55D98A",
         "worse": "#FF5E6B",
-
         "delta_arrow_up": "#FF5E6B",
-        "delta_arrow_down": "#00FF88",        "mode_boost": "#A855F7",
+        "delta_arrow_down": "#00FF88",
+        "mode_boost": "#A855F7",
         "mode_regen": "#55D98A",
         "mode_idle": "#A7B0BA",
         "bar_background": "#12171D",
         "bar_center": "#8B4DFF",
-        "gauge_border": "#26303A",
+        "gauge_border": "#FFFFFF",
         "gauge_terminal": "#A7B0BA",
         "edit_border": "#8B4DFF",
         "accent": "#8B4DFF",
-        "title": "#F4F6F8"
+        "title": "#F4F6F8",
+        "gauge_empty": "#12171D"
       }
     },
     "map": {

@@ -1041,5 +1041,16 @@
   "Personalizado": "Benutzerdefiniert",
   "Porcentagem grande": "Große Prozentanzeige",
   "kW com setinha": "kW mit Pfeil",
-  "Painel completo híbrido": "Vollständiges Hybridpanel"
+  "Painel completo híbrido": "Vollständiges Hybridpanel",
+  "Energia": "Energie",
+  "Motor e detalhes": "Motor und Details",
+  "Títulos das seções:": "Abschnittstitel:",
+  "Dentro da bateria": "In der Batterie",
+  "Motor dentro da bateria:": "Motor in der Batterie:",
+  "Regeneração dentro da bateria:": "Rekuperation in der Batterie:",
+  "Diferença dentro da bateria:": "Differenz in der Batterie:",
+  "Voltas restantes dentro da bateria:": "Restliche Runden in der Batterie:",
+  "Temperatura dentro da bateria:": "Temperatur in der Batterie:",
+  "Virtual Energy dentro da bateria:": "Virtual Energy in der Batterie:",
+  "Parte vazia da bateria": "Leerer Teil der Batterie"
 }

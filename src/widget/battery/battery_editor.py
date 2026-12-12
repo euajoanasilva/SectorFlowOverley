@@ -63,6 +63,7 @@ class BatteryEditor(QDialog):
             str,
             QPushButton,
         ] = {}
+        self._toggles: dict[str, QCheckBox] = {}
 
         self.setWindowTitle(
             "Editar Battery"
@@ -103,6 +104,7 @@ class BatteryEditor(QDialog):
         check.setChecked(config_bool(self.config.get(key, default), default))
         check.toggled.connect(lambda value, current=key: self._set(current, value))
         form.addRow(label, check)
+        self._toggles[key] = check
         return check
 
     def _group(self, title, options):
@@ -146,25 +148,44 @@ class BatteryEditor(QDialog):
         model.setCurrentIndex(max(0, model.findData(
             self.config.get("display_model", "custom"))))
         model.currentIndexChanged.connect(
-            lambda: self._set("display_model", model.currentData()))
+            lambda: self._set_model(model.currentData()))
         form.addRow("Modelo de exibição:", model)
+        self._toggle(form, "show_section_titles",
+                     "Títulos das seções:", True)
 
+        # Grupos na mesma ordem das secoes do painel: volta,
+        # energia, motor. Cada bloco liga/desliga sozinho, tambem
+        # no modelo completo.
         self._group("Volta e comparação", [
             ("show_current_lap_use", "Consumo da volta atual:", True),
             ("show_last_lap_use", "Consumo da última volta:", True),
             ("show_delta_vs_last", "Diferença para última volta:", True),
             ("show_comparison_bar", "Barra comparativa:", True),
-            ("show_lap_progress", "Progresso da volta:", False),
         ])
-        self._group("Energia e motor", [
+        self._group("Energia", [
             ("show_drain", "Descarga acumulada:", True),
             ("show_regen", "Regeneração acumulada:", True),
             ("show_projected_use", "Estimativa por volta:", True),
             ("show_laps_remaining", "Voltas restantes estimadas:", True),
+        ])
+        self._group("Motor e detalhes", [
             ("show_motor_power", "Potência do motor elétrico:", True),
             ("show_regen_kw", "Regeneração em kW:", True),
             ("show_motor_temperature", "Temperatura do motor:", True),
             ("show_virtual_energy", "Virtual Energy:", False),
+            ("show_lap_progress", "Progresso da volta:", False),
+        ])
+        self._group("Dentro da bateria", [
+            ("gauge_show_motor_power", "Motor dentro da bateria:", False),
+            ("gauge_show_regen_kw",
+             "Regeneração dentro da bateria:", False),
+            ("gauge_show_delta", "Diferença dentro da bateria:", False),
+            ("gauge_show_laps_remaining",
+             "Voltas restantes dentro da bateria:", False),
+            ("gauge_show_motor_temperature",
+             "Temperatura dentro da bateria:", False),
+            ("gauge_show_virtual_energy",
+             "Virtual Energy dentro da bateria:", False),
         ])
         self.content_layout.addStretch()
 
@@ -504,6 +525,7 @@ class BatteryEditor(QDialog):
                 "normal": "Carga normal", "high": "Carga alta",
                 "low": "Carga baixa", "regen": "Regeneração",
                 "gauge_border": "Contorno da bateria",
+                "gauge_empty": "Parte vazia da bateria",
                 "gauge_terminal": "Terminal da bateria"}),
             ("Cores da comparação e modos", {
                 "better": "Menos consumo", "worse": "Mais consumo",
@@ -562,6 +584,25 @@ class BatteryEditor(QDialog):
             value
         )
         style_color_button(self.color_buttons[key], value)
+        self._emit()
+
+    def _set_model(self, model: str) -> None:
+        self.config["display_model"] = model
+        if model == "full":
+            # Painel completo liga os blocos principais uma vez;
+            # depois cada bloco pode ser desligado sozinho.
+            for key in ("show_current_lap_use", "show_last_lap_use",
+                        "show_delta_vs_last", "show_comparison_bar",
+                        "show_drain", "show_regen",
+                        "show_projected_use", "show_laps_remaining",
+                        "show_motor_power", "show_regen_kw",
+                        "show_motor_temperature"):
+                self.config[key] = True
+                toggle = self._toggles.get(key)
+                if toggle is not None:
+                    toggle.blockSignals(True)
+                    toggle.setChecked(True)
+                    toggle.blockSignals(False)
         self._emit()
 
     def _set(
