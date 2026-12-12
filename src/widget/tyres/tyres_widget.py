@@ -22,6 +22,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor,
+    QFont,
     QMouseEvent,
     QPaintEvent,
     QPainter,
@@ -41,6 +42,7 @@ from src.i18n import tr
 from src.widget.base.style import (
     apply_tabular_numbers,
     legible_panel_opacity,
+    opaque_enough,
     readable_text_color,
     resolve_tokens,
     rgba_css,
@@ -57,6 +59,12 @@ from src.ui.performance import (
     structural_signature,
 )
 from src.widget.base.config_defaults import config_bool
+from src.widget.base.text_fit import (
+    clamp_geometry,
+    common_fit_factor,
+    measure_text_height,
+    measure_text_width,
+)
 
 
 def tyres_panel_margin(config: dict[str, Any], scale: float) -> int:
@@ -71,8 +79,31 @@ def tyres_wear_font_size(
     base_font: int,
     scale: float,
 ) -> int:
+    # Acompanha a escala responsiva: ignorar ``scale`` fazia a fonte
+    # do desgaste/composto ficar fixa ao redimensionar (grande demais
+    # em painel estreito, pequena em painel largo).
     wear_scale = max(0.50, float(config.get("wear_font_scale", 1.265)))
-    return max(8, round(base_font * wear_scale))
+    return max(1, round(base_font * wear_scale * max(0.05, float(scale))))
+
+
+def tyres_font_sizes(
+    config: dict[str, Any],
+    scale: float,
+) -> dict[str, int]:
+    """Tamanhos (desgaste/principal, detalhe, freio) na escala atual."""
+    try:
+        base_font = max(1, int(config.get("font_size", 14)))
+    except (TypeError, ValueError):
+        base_font = 14
+    s = max(0.05, float(scale))
+    wear = tyres_wear_font_size(config, base_font, s)
+    return {
+        "base": base_font,
+        "wear": wear,
+        "main": wear,
+        "detail": max(1, round(base_font * 0.55 * s)),
+        "brake": max(1, round(base_font * 0.72 * s)),
+    }
 
 
 def tyres_main_frame_style(
@@ -425,12 +456,12 @@ class WheelGroup(QWidget):
         config: dict[str, Any],
     ) -> None:
         self.scale = max(
-            0.35,
+            0.05,
             float(scale),
         )
         s = self.scale
         tyre_width = max(
-            36,
+            1,
             round(
                 float(
                     config.get(
@@ -442,7 +473,7 @@ class WheelGroup(QWidget):
             ),
         )
         tyre_height = max(
-            48,
+            1,
             round(
                 float(
                     config.get(
@@ -454,7 +485,7 @@ class WheelGroup(QWidget):
             ),
         )
         brake_width = max(
-            22,
+            1,
             round(
                 float(
                     config.get(
@@ -466,7 +497,7 @@ class WheelGroup(QWidget):
             ),
         )
         brake_height = max(
-            20,
+            1,
             round(
                 float(
                     config.get(
@@ -521,6 +552,49 @@ class WheelGroup(QWidget):
             max(1, round(2 * s)),
             max(1, round(2 * s)),
         )
+        # Linhas empilhadas: a altura fixa cortava detalhe/status
+        # quando varias linhas eram ligadas ou a fonte crescia. A
+        # altura passa a ser pelo menos a soma das linhas visiveis
+        # medidas na fonte real.
+        sizes = tyres_font_sizes(config, s)
+        font_name = str(config.get("font_name", "Bahnschrift Condensed"))
+
+        def line_height(size: int) -> float:
+            font = QFont(font_name)
+            font.setBold(True)
+            font.setPixelSize(max(1, size))
+            return measure_text_height(apply_tabular_numbers(font))
+
+        tyre_rows = [
+            (self.position_label, sizes["detail"]),
+            (self.main_temp_label, sizes["main"]),
+            (self.surface_label, sizes["detail"]),
+            (self.pressure_label, sizes["detail"]),
+            (self.carcass_label, sizes["detail"]),
+            (self.optimal_label, sizes["detail"]),
+            (self.advanced_label, sizes["detail"]),
+            (self.status_label, sizes["wear"]),
+        ]
+        visible_rows = [
+            size for label, size in tyre_rows if not label.isHidden()
+        ]
+        if visible_rows:
+            tyre_height = max(tyre_height, round(
+                sum(line_height(size) for size in visible_rows)
+                + max(0, round(1 * s)) * (len(visible_rows) - 1)
+                + 2 * tyre_padding
+            ))
+        brake_rows = [
+            size for label, size in (
+                (self.brake_temp_label, sizes["brake"]),
+                (self.brake_pressure_label, sizes["detail"]),
+            ) if not label.isHidden()
+        ]
+        if brake_rows:
+            brake_height = max(brake_height, round(
+                sum(line_height(size) for size in brake_rows)
+                + 2 * max(1, round(2 * s))
+            ))
         self.tyre_frame.setFixedSize(
             tyre_width,
             tyre_height,
@@ -1000,11 +1074,12 @@ class TyresWidget(QWidget):
             )
         )
 
-        self.resize(
-            width,
-            max(100, self.height()),
-        )
-        self.move(x, y)
+        self.setGeometry(*clamp_geometry(
+            x, y, width, max(100, self.height()),
+            screen_geometry.left(), screen_geometry.top(),
+            screen_geometry.width(), screen_geometry.height(),
+            minimum_width=self.minimumWidth(), minimum_height=1,
+        ))
         self._schedule_metrics()
 
     def update_telemetry(
@@ -1162,7 +1237,7 @@ class TyresWidget(QWidget):
             + 4.0
         )
         fit_scale = max(
-            0.35,
+            0.05,
             self.width() / max(1.0, fit_denominator),
         )
         self._responsive_scale = min(
@@ -1243,14 +1318,21 @@ class TyresWidget(QWidget):
             {},
         )
         tokens = resolve_tokens(self.config)
-        background = colors.get(
-            "background",
-            tokens.background,
+        # Fundo com piso de opacidade: config legada com alfa baixo
+        # deixava o fundo cru quase transparente sobre o jogo claro.
+        background = rgba_css(
+            opaque_enough(str(colors.get(
+                "background", tokens.background))).name(
+                QColor.NameFormat.HexRgb),
+            legible_panel_opacity(
+                self.config.get("background_opacity", 0.94)),
         )
         # Cartao de cada roda com piso de opacidade da base.
         panel = rgba_css(
-            colors.get("panel", tokens.panel),
-            legible_panel_opacity(0.94),
+            opaque_enough(str(colors.get(
+                "panel", tokens.panel))).name(QColor.NameFormat.HexRgb),
+            legible_panel_opacity(
+                self.config.get("panel_opacity", 0.94)),
         )
         panel_border = colors.get(
             "panel_border",
@@ -1286,33 +1368,52 @@ class TyresWidget(QWidget):
                 "Bahnschrift Condensed",
             )
         )
-        base_font = max(
-            8,
-            int(
-                self.config.get(
-                    "font_size",
-                    14,
-                )
-            ),
+        sizes = tyres_font_sizes(self.config, scale)
+        wear_size = sizes["wear"]
+        main_size = sizes["main"]
+        detail_size = sizes["detail"]
+        brake_size = sizes["brake"]
+        # Fit medido com fator comum: composto, detalhe (L/C/R,
+        # pressao, carcaca) e freio medidos no texto/fonte reais
+        # contra a largura do bloco; fonte diferente/larga encolhe
+        # todos pelo mesmo tanto em vez de cortar.
+        tyre_width = max(1.0, float(
+            self.config.get("tyre_base_width", 70) or 70) * scale)
+        brake_width = max(1.0, float(
+            self.config.get("brake_base_width", 38) or 38) * scale)
+
+        def measured(size: int, text: str) -> float:
+            font = QFont(font_name)
+            font.setBold(True)
+            font.setPixelSize(max(1, size))
+            return measure_text_width(
+                apply_tabular_numbers(font), text)
+
+        compound_text = (
+            self.compound_label.text()
+            or "DIANTEIRO INTERMEDIATE  |  TRASEIRO INTERMEDIATE"
         )
-        wear_size = tyres_wear_font_size(
-            self.config,
-            base_font,
-            scale,
+        checks = [
+            (measured(wear_size, "100%"), tyre_width),
+            (measured(main_size, "888.8"), tyre_width),
+            (measured(detail_size, "L 888  C 888  R 888"), tyre_width),
+            (measured(detail_size, "888 kPa"), tyre_width),
+            (measured(detail_size, "CAR 888°"), tyre_width),
+            (measured(brake_size, "8888"), brake_width),
+            (measured(detail_size, "100%"), brake_width),
+            (measured(wear_size, compound_text),
+             max(1.0, self.width() - 2 * tyres_panel_margin(
+                 self.config, scale))),
+        ]
+        factor = min(
+            common_fit_factor([need], available)
+            for need, available in checks
         )
-        main_size = wear_size
-        detail_size = max(
-            5,
-            round(
-                base_font * 0.55
-            ),
-        )
-        brake_size = max(
-            6,
-            round(
-                base_font * 0.72
-            ),
-        )
+        if factor < 1.0:
+            wear_size = max(1, round(wear_size * factor))
+            main_size = wear_size
+            detail_size = max(1, round(detail_size * factor))
+            brake_size = max(1, round(brake_size * factor))
         radius = max(
             4,
             round(tokens.border_radius * scale),
@@ -1491,7 +1592,7 @@ class TyresWidget(QWidget):
                 {},
             ).get(
                 "edit_border",
-                "#9B5CFF",
+                resolve_tokens(self.config).accent,
             )
         )
         pen = QPen(

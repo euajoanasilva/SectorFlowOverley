@@ -12,7 +12,10 @@ from PySide6.QtWidgets import (
 
 from src.ui.animated_toggle import AnimatedToggle as QCheckBox
 from src.i18n import tr
-from src.widget.base.editor_layout import add_editor_tab
+from src.widget.base.editor_layout import (
+    add_editor_tab,
+    fit_window_to_screen,
+)
 from src.widget.base.style import apply_editor_style, style_color_button
 from src.widget.base.config_defaults import LAP_TIMER_COLOR_DEFAULTS, config_bool
 from src.widget.base.config_defaults import config_bool
@@ -26,7 +29,7 @@ class LapTimerEditor(QDialog):
         super().__init__(parent)
         self.config = deepcopy(config)
         self.setWindowTitle("Editar Lap Timer")
-        self.resize(760, 620)
+        fit_window_to_screen(self, 760, 620)
         root = QVBoxLayout(self)
         tabs = QTabWidget()
         root.addWidget(tabs, 1)

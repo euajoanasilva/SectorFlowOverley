@@ -41,7 +41,7 @@ from copy import deepcopy
 from typing import Any
 
 # Subir quando uma etapa nova de migração versionada for adicionada.
-CURRENT_DEFAULTS_MIGRATION_VERSION = 2
+CURRENT_DEFAULTS_MIGRATION_VERSION = 3
 MIGRATION_MARKER = "defaults_migration_version"
 
 
@@ -72,6 +72,81 @@ def _merge_missing(target: dict[str, Any], source: dict[str, Any]) -> bool:
     return changed
 
 
+
+import math as _math
+
+
+def _sane_range(key: str, factory_value: float) -> tuple[float, float]:
+    """Faixa sa generosa por nome de chave; fora dela volta a fabrica."""
+    name = key.lower()
+    if "opacity" in name:
+        return 0.0, 1.0
+    if name in ("x", "y", "width", "height") and 0.0 <= factory_value <= 1.0:
+        return -0.5, 1.5
+    if name == "monitor":
+        return 0.0, 16.0
+    if name == "port":
+        return 1.0, 65535.0
+    if "scale" in name:
+        return 0.05, 5.0
+    if "font_size" in name or name.endswith("_size"):
+        return 1.0, 400.0
+    if "seconds" in name or "duration" in name:
+        return 0.0, 86400.0
+    if "fps" in name:
+        return 1.0, 240.0
+    return -1_000_000.0, 1_000_000.0
+
+
+def _validate_against_factory(
+    target: dict[str, Any], factory: dict[str, Any]
+) -> bool:
+    """Tipo incompativel ou numero fora da faixa sa volta a fabrica.
+
+    Personalizacao valida e chave desconhecida (ex.: marcadores do
+    editor) ficam intactas. Roda toda abertura: e idempotente.
+    """
+    changed = False
+    for key, factory_value in factory.items():
+        if key not in target:
+            continue
+        value = target[key]
+        if isinstance(factory_value, dict):
+            if not isinstance(value, dict):
+                target[key] = deepcopy(factory_value)
+                changed = True
+            else:
+                changed = _validate_against_factory(
+                    value, factory_value) or changed
+        elif isinstance(factory_value, bool):
+            if not isinstance(value, bool):
+                target[key] = factory_value
+                changed = True
+        elif isinstance(factory_value, (int, float)):
+            low, high = _sane_range(key, float(factory_value))
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not _math.isfinite(float(value))
+                or not low <= float(value) <= high
+            ):
+                target[key] = factory_value
+                changed = True
+        elif isinstance(factory_value, str):
+            if not isinstance(value, str):
+                target[key] = factory_value
+                changed = True
+        elif isinstance(factory_value, list):
+            if not isinstance(value, list) or (
+                factory_value
+                and all(isinstance(item, str) for item in factory_value)
+                and not all(isinstance(item, str) for item in value)
+            ):
+                target[key] = deepcopy(factory_value)
+                changed = True
+    return changed
+
+
 def _sync_widget_section(
     section: dict[str, Any], factory_widgets: dict[str, Any]
 ) -> bool:
@@ -87,6 +162,8 @@ def _sync_widget_section(
             changed = True
         else:
             changed = _merge_missing(current, factory_config) or changed
+            changed = _validate_against_factory(
+                current, factory_config) or changed
     return changed
 
 
@@ -173,6 +250,28 @@ def migrate_saved_config(data: Any, factory: Any) -> bool:
                     and delta.get("fastest_lap_scope") == "player_class"
                 ):
                     delta["fastest_lap_scope"] = "all_classes"
+                    changed = True
+        if marker < 3:
+            # Janela azul: o padrao antigo de fabrica era 10s e a
+            # regra da Joana e 3s. Uma unica vez, 10s sem o
+            # marcador de escolha vira 3s; depois disso 10s
+            # escolhido no editor (com marcador) e respeitado.
+            sections = [widgets]
+            if isinstance(profiles, dict):
+                sections.extend(
+                    profile["widgets"]
+                    for profile in profiles.values()
+                    if isinstance(profile, dict)
+                    and isinstance(profile.get("widgets"), dict)
+                )
+            for section in sections:
+                flags = section.get("flags")
+                if (
+                    isinstance(flags, dict)
+                    and flags.get("blue_lookahead_seconds") == 10.0
+                    and not flags.get("blue_lookahead_user_set")
+                ):
+                    flags["blue_lookahead_seconds"] = 3.0
                     changed = True
         data[MIGRATION_MARKER] = CURRENT_DEFAULTS_MIGRATION_VERSION
         changed = True

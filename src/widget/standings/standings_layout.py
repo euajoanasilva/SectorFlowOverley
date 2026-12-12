@@ -454,3 +454,31 @@ def header_layout(
     total = sum(values)
     factor = min(1.0, usable / total) if total > 0.0 else 1.0
     return proportional_widths(values, usable), factor
+
+
+import re as _re
+
+_TIME_LIKE = _re.compile(r"^\d{1,2}:\d{2}(:\d{2})?$")
+_LIMITS_LIKE = _re.compile(r"^\d+\s*x\s*/\s*\d+\s*x$", _re.IGNORECASE)
+
+
+def header_measure_model(label: str) -> str:
+    """Modelo estável de medição do cabeçalho, no comprimento máximo.
+
+    Medir só o texto atual fazia a célula nascer estreita e cortar
+    quando o valor crescia: relógio de sessão ``8:88`` virando
+    ``88:88:88`` numa corrida longa, limites ``8x/8x`` virando
+    ``88x/88x``. O modelo reserva o maior comprimento que aquele
+    item pode atingir, com dígitos trocados por 8 (o mais largo na
+    maioria das fontes) para os blocos não oscilarem a cada segundo.
+    """
+    text = str(label or "").strip()
+    if text in {"Dry", "Damp", "Wet"}:
+        return "Damp"
+    if text in {"Quali", "Race", "Practice", "Session"}:
+        return "Practice"
+    if _LIMITS_LIKE.match(text):
+        return "88x/88x"
+    if _TIME_LIKE.match(text):
+        return "88:88:88"
+    return _re.sub(r"\d", "8", text)

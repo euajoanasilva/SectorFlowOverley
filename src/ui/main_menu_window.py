@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from src.ui.flow_layout import FlowLayout
+from src.widget.base.editor_layout import fit_window_to_screen
 from src.ui.layout_logic import columns_for_width
 from src.ui.menu_row import MenuRow
 from src.ui.performance import normalize_fps
@@ -101,7 +102,7 @@ class MainMenuWindow(QMainWindow):
 
         self.setWindowTitle("SectorFlow Overley")
         self.setMinimumSize(640, 520)
-        self.resize(1120, 780)
+        fit_window_to_screen(self, 1120, 780)
         self._grid_columns = 4
 
         # Cabeçalho (logo, nome, subtítulo, Versão/Notas e
@@ -1257,9 +1258,8 @@ class MainMenuWindow(QMainWindow):
             return
 
         editor.config_changed.connect(
-            lambda config, current_id=widget_id: self.overlay_manager.update_widget_config(
-                current_id, config
-            )
+            lambda config, current_id=widget_id:
+            self._editor_config_changed(current_id, config)
         )
         if hasattr(editor, "geometry_changed"):
             editor.geometry_changed.connect(
@@ -1355,6 +1355,15 @@ class MainMenuWindow(QMainWindow):
                 else False
             )
             row.set_enabled_state(enabled)
+
+    def _editor_config_changed(self, widget_id: str, config) -> None:
+        self.overlay_manager.update_widget_config(widget_id, config)
+        # Alternar pelo editor (ex.: URL) sincroniza o cartao do
+        # menu na hora, sem fechar/reabrir.
+        row = self.rows.get(widget_id)
+        if row is not None and isinstance(config, dict):
+            row.set_enabled_state(
+                config_bool(config.get("enabled", False), False))
 
     def _editor_closed(self, widget_id: str) -> None:
         self.editors.pop(widget_id, None)

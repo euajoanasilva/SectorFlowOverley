@@ -21,7 +21,11 @@ from PySide6.QtWidgets import (
 )
 
 from src.ui.animated_toggle import AnimatedToggle as QCheckBox
-from src.widget.base.editor_layout import build_editor_tabs
+from src.widget.base.editor_layout import (
+    build_editor_tabs,
+    fit_window_to_screen,
+    prepare_font_combo,
+)
 from src.widget.base.style import apply_editor_style, style_color_button
 from src.widget.base.config_defaults import FLAGS_COLOR_DEFAULTS
 from src.widget.base.config_defaults import config_bool
@@ -47,7 +51,7 @@ class FlagsEditor(QDialog):
         self.setWindowTitle(
             "Editar Flags V3"
         )
-        self.resize(570, 760)
+        fit_window_to_screen(self, 570, 760)
 
         root = QVBoxLayout(self)
         build_editor_tabs(root, self, (
@@ -231,7 +235,12 @@ class FlagsEditor(QDialog):
             ),
             (
                 "yellow_hazard_speed_kmh",
-                "Carro lento:",
+                # Nao controla quem e o causador (regra central de
+                # 28,8 km/h do standings/flags/mapa): so o limiar
+                # para o alerta "voce e o perigo" quando voce esta
+                # praticamente parado no setor amarelo sem causador
+                # identificado.
+                "Você parado no setor amarelo abaixo de:",
                 1.0,
                 80.0,
                 1.0,
@@ -261,17 +270,41 @@ class FlagsEditor(QDialog):
             except (TypeError, ValueError):
                 saved_value = default
             # Janela azul salva no padrao de fabrica anterior
-            # (10 s) migra para o padrao novo da Joana (3 s).
-            if key == "blue_lookahead_seconds" and saved_value == 10.0:
+            # (10 s) migra para o padrao novo da Joana (3 s), mas
+            # 10 s escolhido por ela (marcador user_set) e
+            # respeitado e pode ser escolhido de novo.
+            if (
+                key == "blue_lookahead_seconds"
+                and saved_value == 10.0
+                and not config_bool(
+                    self.config.get("blue_lookahead_user_set", False),
+                    False,
+                )
+            ):
                 saved_value = 3.0
             spin.setValue(saved_value)
-            spin.valueChanged.connect(
-                lambda value, current=key:
-                self._set(
-                    current,
-                    value,
+            if key == "yellow_hazard_speed_kmh":
+                spin.setToolTip(
+                    "Só o alerta de você parado no setor amarelo. "
+                    "Quem é o causador da amarela segue a regra "
+                    "central (28,8 km/h), igual ao standings e mapa."
                 )
-            )
+            if key == "blue_lookahead_seconds":
+                spin.valueChanged.connect(
+                    lambda value: (
+                        self.config.__setitem__(
+                            "blue_lookahead_user_set", True),
+                        self._set("blue_lookahead_seconds", value),
+                    )
+                )
+            else:
+                spin.valueChanged.connect(
+                    lambda value, current=key:
+                    self._set(
+                        current,
+                        value,
+                    )
+                )
             form.addRow(label, spin)
 
         self.content_layout.addWidget(
@@ -368,13 +401,9 @@ class FlagsEditor(QDialog):
         font_name.addItems(
             QFontDatabase.families()
         )
-        font_name.setCurrentText(
-            str(
-                self.config.get(
-                    "font_name",
-                    "Segoe UI",
-                )
-            )
+        prepare_font_combo(
+            font_name,
+            self.config.get("font_name", "Segoe UI"),
         )
         font_name.currentTextChanged.connect(
             lambda value:

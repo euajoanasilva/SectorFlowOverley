@@ -56,6 +56,11 @@ from src.widget.base.style import (
     legible_panel_opacity,
     resolve_tokens,
 )
+from src.widget.base.text_fit import (
+    clamp_geometry,
+    common_fit_factor,
+    measure_text_width,
+)
 
 from .map_builder import TrackMapBuilder
 from .map_models import MapPoint, TrackMapData
@@ -495,8 +500,13 @@ class TrackMapWidget(QWidget):
                 )
             )
         )
-        self.resize(width, height)
-        self.move(x, y)
+        self.setGeometry(*clamp_geometry(
+            x, y, width, height,
+            screen_geometry.left(), screen_geometry.top(),
+            screen_geometry.width(), screen_geometry.height(),
+            minimum_width=self.minimumWidth(),
+            minimum_height=self.minimumHeight(),
+        ))
         self._update_scale()
 
     def update_from_session(
@@ -1034,7 +1044,7 @@ class TrackMapWidget(QWidget):
                     QColor(
                         colors.get(
                             "edit_border",
-                            "#9B5CFF",
+                            resolve_tokens(self.config).accent,
                         )
                     ),
                     max(
@@ -1069,7 +1079,7 @@ class TrackMapWidget(QWidget):
     ) -> None:
         """Cabecalho na linguagem da base: titulo em caixa alta, estado
         a direita na cor semantica, filete de destaque embaixo. O
-        titulo elide com reticencias antes de encostar no estado —
+        fonte comum encolhe antes de o titulo elidir com reticencias —
         nenhum dos dois corta nem sobrepoe o outro."""
         data = self.map_data
         colors = self.config.get("colors", {})
@@ -1079,14 +1089,13 @@ class TrackMapWidget(QWidget):
             str(self.config.get("font_name", tokens.font_family))
         )
         font.setBold(True)
-        font.setPixelSize(
-            max(
-                8,
-                round(
-                    float(self.config.get("font_size", 14)) * 0.90 * s
-                ),
-            )
+        base_size = max(
+            1,
+            round(
+                float(self.config.get("font_size", 14)) * 0.90 * s
+            ),
         )
+        font.setPixelSize(base_size)
         try:
             font.setLetterSpacing(
                 QFont.SpacingType.AbsoluteSpacing, 1.0 * s
@@ -1109,8 +1118,6 @@ class TrackMapWidget(QWidget):
             )
             status_color = colors.get("status_recording", "#FFD21F")
 
-        metrics = painter.fontMetrics()
-        status_width = metrics.horizontalAdvance(status)
         title = (
             data.track_name
             or (
@@ -1119,10 +1126,24 @@ class TrackMapWidget(QWidget):
                 else "TRACK MAP"
             )
         ).upper()
+        # Fonte comum encolhe antes de elidir o titulo: o status
+        # nunca encolhia e, em painel estreito/fonte larga, ele
+        # comia o titulo inteiro (elidido a 1px) ou vazava.
+        gap = 12.0 * s
+        status_need = measure_text_width(font, status)
+        title_need = min(
+            measure_text_width(font, title), rect.width() * 0.62)
+        factor = common_fit_factor(
+            [title_need, status_need], rect.width(), gap=gap)
+        if factor < 1.0:
+            font.setPixelSize(max(1, round(base_size * factor)))
+            painter.setFont(font)
+        metrics = painter.fontMetrics()
+        status_width = measure_text_width(font, status)
         title_rect = QRectF(
             rect.left(),
             rect.top(),
-            max(1.0, rect.width() - status_width - 12.0 * s),
+            max(1.0, rect.width() - status_width - gap),
             rect.height(),
         )
         title = metrics.elidedText(

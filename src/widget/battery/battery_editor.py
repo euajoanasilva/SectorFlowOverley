@@ -35,7 +35,11 @@ from PySide6.QtWidgets import (
 )
 
 from src.ui.animated_toggle import AnimatedToggle as QCheckBox
-from src.widget.base.editor_layout import build_editor_tabs
+from src.widget.base.editor_layout import (
+    build_editor_tabs,
+    fit_window_to_screen,
+    prepare_font_combo,
+)
 from src.widget.base.style import apply_editor_style, style_color_button
 from src.widget.base.config_defaults import BATTERY_COLOR_DEFAULTS, config_bool
 from src.widget.base.config_defaults import config_bool
@@ -63,7 +67,7 @@ class BatteryEditor(QDialog):
         self.setWindowTitle(
             "Editar Battery"
         )
-        self.resize(610, 800)
+        fit_window_to_screen(self, 610, 800)
 
         root = QVBoxLayout(self)
         build_editor_tabs(root, self, (
@@ -522,13 +526,9 @@ class BatteryEditor(QDialog):
         font_name.addItems(
             QFontDatabase.families()
         )
-        font_name.setCurrentText(
-            str(
-                self.config.get(
-                    "font_name",
-                    "Segoe UI",
-                )
-            )
+        prepare_font_combo(
+            font_name,
+            self.config.get("font_name", "Segoe UI"),
         )
         font_name.currentTextChanged.connect(
             lambda value:

@@ -445,8 +445,16 @@ class _IsolatedWidgetHost:
                 if root is not None
                 else ""
             )
+            # Monitor onde foi solto viaja junto: sem isso o
+            # processo principal nao tinha como gravar a troca.
+            monitor = None
+            screen = self.widget.screen()
+            if screen is not None:
+                screens = QGuiApplication.screens()
+                if screen in screens:
+                    monitor = screens.index(screen)
             self.geometry.put_nowait(
-                (widget_id, x, y, width, height, profile_id)
+                (widget_id, x, y, width, height, profile_id, monitor)
             )
         except (OSError, ValueError):
             pass

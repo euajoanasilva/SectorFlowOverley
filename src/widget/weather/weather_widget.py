@@ -23,6 +23,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor,
+    QFont,
     QPixmap,
     QMouseEvent,
     QPaintEvent,
@@ -64,6 +65,7 @@ from .weather_predictor import (
 )
 from src.ui.performance import StructuralGate, structural_signature
 from src.widget.base.config_defaults import config_bool
+from src.widget.base.text_fit import clamp_geometry, measure_text_width
 
 
 PROJECT_ROOT = Path(
@@ -571,11 +573,12 @@ class WeatherWidget(QWidget):
             )
         )
 
-        self.resize(
-            width,
-            max(70, self.height()),
-        )
-        self.move(x, y)
+        self.setGeometry(*clamp_geometry(
+            x, y, width, max(70, self.height()),
+            screen_geometry.left(), screen_geometry.top(),
+            screen_geometry.width(), screen_geometry.height(),
+            minimum_width=self.minimumWidth(), minimum_height=1,
+        ))
         self._schedule_metrics()
 
     def update_from_session(
@@ -969,6 +972,12 @@ class WeatherWidget(QWidget):
                 * internal,
             ),
         )
+        # Escala efetiva pela necessidade medida na fonte real:
+        # fonte maior/larga ou painel estreito cortava temperaturas
+        # e previsao (pisos de fonte/icone nao deixavam encolher).
+        need = self._measured_width_need(self._responsive_scale)
+        if need > self.width() and need > 0:
+            self._responsive_scale *= self.width() / need
         s = self._responsive_scale
 
         metrics = unified_weather_layout(
@@ -995,7 +1004,7 @@ class WeatherWidget(QWidget):
         self.forecast_layout.setSpacing(gap)
 
         icon_size = max(
-            28,
+            1,
             round(
                 int(
                     self.config.get(
@@ -1054,13 +1063,19 @@ class WeatherWidget(QWidget):
                 0
             )
 
-        current_width = max(
-            100,
-            round(168 * s),
-        )
-        self.current_panel.setFixedWidth(
-            current_width
-        )
+        if self.forecast_panel.isHidden():
+            # Sem previsao o painel atual nao fica preso na largura
+            # fixa: ocupa a largura toda do widget.
+            self.current_panel.setMinimumWidth(0)
+            self.current_panel.setMaximumWidth(16777215)
+        else:
+            current_width = max(
+                1,
+                round(168 * s),
+            )
+            self.current_panel.setFixedWidth(
+                current_width
+            )
         self._apply_style(s)
 
         if self.current_sample is not None:
@@ -1098,6 +1113,56 @@ class WeatherWidget(QWidget):
             self._fit_content,
         )
 
+    def _measured_width_need(self, scale: float) -> float:
+        """Largura pedida por atual + previsao na fonte real."""
+        tokens = resolve_tokens(self.config)
+        font_name = str(self.config.get(
+            "font_name", tokens.font_family))
+        try:
+            base_font = max(1, int(self.config.get("font_size", 16)))
+        except (TypeError, ValueError):
+            base_font = 16
+
+        def measured(ratio: float, text: str) -> float:
+            font = QFont(font_name)
+            font.setBold(True)
+            font.setPixelSize(max(1, round(base_font * ratio * scale)))
+            return measure_text_width(
+                apply_tabular_numbers(font), text)
+
+        metrics = unified_weather_layout(
+            scale, float(self.config.get("bar_gap", 4) or 4))
+        icon = max(1.0, float(
+            self.config.get("icon_size", 30) or 30) * scale)
+        temp_model = "888.8" + self._temperature_symbol()
+        total = 2 * metrics.padding
+        if not self.current_panel.isHidden():
+            columns = sum(
+                1 for label in (self.track_temp, self.air_temp)
+                if not label.isHidden()
+            ) or 1
+            column_need = max(icon, measured(1.0, temp_model))
+            total += (
+                columns * column_need
+                + metrics.current_spacing * (columns - 1)
+            )
+            if not self.forecast_panel.isHidden():
+                total += metrics.gap
+        if not self.forecast_panel.isHidden():
+            cards = [
+                card for card in self.forecast_cards
+                if not card["card"].isHidden()
+            ] or self.forecast_cards
+            card_need = max(
+                icon,
+                measured(0.95, temp_model),
+                measured(0.82, "888"),
+                measured(0.82, "~100%"),
+            ) + 2 * metrics.card_padding
+            total += len(cards) * card_need + metrics.gap * (
+                len(cards) - 1)
+        return total
+
     def _apply_style(
         self,
         scale: float,
@@ -1114,7 +1179,7 @@ class WeatherWidget(QWidget):
             )
         )
         base_font = max(
-            8,
+            1,
             int(
                 self.config.get(
                     "font_size",
@@ -1123,11 +1188,11 @@ class WeatherWidget(QWidget):
             ),
         )
         value_size = max(
-            14,
+            1,
             round(base_font * scale),
         )
         forecast_size = max(
-            14,
+            1,
             round(
                 base_font
                 * 0.95
@@ -1135,7 +1200,7 @@ class WeatherWidget(QWidget):
             ),
         )
         time_size = max(
-            13,
+            1,
             round(
                 base_font
                 * 0.82
@@ -1386,7 +1451,7 @@ class WeatherWidget(QWidget):
                 {},
             ).get(
                 "edit_border",
-                "#9B5CFF",
+                resolve_tokens(self.config).accent,
             )
         )
         pen = QPen(

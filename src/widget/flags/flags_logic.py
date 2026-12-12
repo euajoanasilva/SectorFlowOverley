@@ -369,8 +369,14 @@ class FlagsLogic:
         raw = self.config.get(
             "blue_lookahead_seconds", BLUE_WINDOW_DEFAULT_S
         )
+        # Migracao por valor nao pode proibir 10 s para sempre: se a
+        # usuaria escolheu 10 s no editor (marcador user_set), o
+        # valor e respeitado. Sem o marcador, 10 s e o padrao de
+        # fabrica antigo e migra para o padrao dela (3 s).
+        user_set = config_bool(
+            self.config.get("blue_lookahead_user_set", False), False)
         try:
-            if float(raw) == _BLUE_WINDOW_OLD_FACTORY_S:
+            if float(raw) == _BLUE_WINDOW_OLD_FACTORY_S and not user_set:
                 return BLUE_WINDOW_DEFAULT_S
         except (TypeError, ValueError):
             pass

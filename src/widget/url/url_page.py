@@ -33,7 +33,11 @@ def index_html(
     # Textos já traduzidos pelo chamador (esta página é pura, sem Qt);
     # sem eles, vale o português-fonte.
     texts = texts or {}
-    tokens = resolve_tokens(config)
+    # Tema global injetado pelo OverlayManager na instancia; sem
+    # ele a pagina nascia sempre Alto contraste.
+    cfg = config if isinstance(config, Mapping) else {}
+    tokens = resolve_tokens(
+        cfg, theme_id=cfg.get("_global_theme") or cfg.get("theme"))
     names = labels or {}
     # Mesma ordem alfabetica do editor, pelo nome exibido.
     from src.widget.url.network_share import sorted_widget_ids

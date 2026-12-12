@@ -296,15 +296,12 @@ class DeltaWidget(QWidget):
             )
         )
 
-        self.setGeometry(
-            x,
-            y,
-            width,
-            max(
-                self.minimumHeight(),
-                height,
-            ),
-        )
+        from src.widget.base.text_fit import clamp_geometry
+        x, y, width, height = clamp_geometry(
+            x, y, width,
+            max(self.minimumHeight(), height),
+            screen_geometry)
+        self.setGeometry(x, y, width, height)
 
     def update_from_session(
         self,

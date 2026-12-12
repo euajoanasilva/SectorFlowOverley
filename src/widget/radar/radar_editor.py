@@ -10,7 +10,10 @@ from PySide6.QtWidgets import (
 )
 
 from src.ui.animated_toggle import AnimatedToggle as QCheckBox
-from src.widget.base.editor_layout import add_editor_tab
+from src.widget.base.editor_layout import (
+    add_editor_tab,
+    fit_window_to_screen,
+)
 from src.widget.base.style import apply_editor_style
 from src.widget.base.config_defaults import config_bool
 
@@ -23,7 +26,7 @@ class RadarEditor(QDialog):
         super().__init__(parent)
         self.config = deepcopy(config)
         self.setWindowTitle("Editar Radar")
-        self.resize(760, 620)
+        fit_window_to_screen(self, 760, 620)
         root = QVBoxLayout(self)
         tabs = QTabWidget()
         root.addWidget(tabs, 1)

@@ -16,6 +16,7 @@ from src.widget.base.style import (
     resolve_tokens,
 )
 from src.widget.base.config_defaults import config_bool
+from src.widget.base.text_fit import clamp_geometry, fitted_font
 
 
 class DamageWidget(QWidget):
@@ -53,12 +54,15 @@ class DamageWidget(QWidget):
 
     def apply_normalized_geometry(self, screen) -> None:
         pos, size = self.config.get("position", {}), self.config.get("size", {})
-        w = max(self.minimumWidth(), int(screen.width() * float(size.get("width", .07))))
-        h = max(self.minimumHeight(), int(screen.height() * float(size.get("height", .18))))
-        self.setGeometry(
-            screen.x() + int(screen.width() * float(pos.get("x", .88))),
-            screen.y() + int(screen.height() * float(pos.get("y", .58))), w, h,
-        )
+        w = max(self.minimumWidth(), screen.width() * float(size.get("width", .07)))
+        h = max(self.minimumHeight(), screen.height() * float(size.get("height", .18)))
+        self.setGeometry(*clamp_geometry(
+            screen.x() + screen.width() * float(pos.get("x", .88)),
+            screen.y() + screen.height() * float(pos.get("y", .58)), w, h,
+            screen.x(), screen.y(), screen.width(), screen.height(),
+            minimum_width=self.minimumWidth(),
+            minimum_height=self.minimumHeight(),
+        ))
 
     def set_edit_mode(self, enabled: bool) -> None:
         self.edit_mode = enabled
@@ -189,16 +193,22 @@ class DamageWidget(QWidget):
                 fill_color=str(meter_color),
             )
             p.setPen(QColor(c.get("text", tokens.text)))
-            font = p.font(); font.setBold(True); font.setPixelSize(max(9, int(area.height()*.09)))
-            p.setFont(apply_tabular_numbers(font))
+            # % medido no modelo maximo "100%" e na fonte real:
+            # tamanho so pela altura vazava em widget estreito ou
+            # fonte mais larga.
+            font = p.font(); font.setBold(True)
+            font.setPixelSize(max(1, int(area.height()*.09)))
+            font = apply_tabular_numbers(font)
+            p.setFont(fitted_font(
+                font, "100%", area.width(), area.height() * .1))
             draw_text_legible(p, QRectF(area.left(), area.bottom()-area.height()*.1, area.width(), area.height()*.1), Qt.AlignmentFlag.AlignCenter, f"{integrity:.0f}%")
 
         if self.edit_mode:
-            p.setPen(QPen(QColor(c.get("edit_border", "#8B5CF6")), 2, Qt.PenStyle.DashLine))
+            p.setPen(QPen(QColor(c.get("edit_border", tokens.accent)), 2, Qt.PenStyle.DashLine))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), tokens.border_radius, tokens.border_radius)
             handle = max(10, int(min(self.width(), self.height())*.09))
-            p.fillRect(QRectF(self.width()-handle, self.height()-handle, handle, handle), QColor(c.get("edit_border", "#8B5CF6")))
+            p.fillRect(QRectF(self.width()-handle, self.height()-handle, handle, handle), QColor(c.get("edit_border", tokens.accent)))
 
     def _damage_color(self, severity: int) -> QColor:
         c = self.config.get("colors", {})

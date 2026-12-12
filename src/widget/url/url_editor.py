@@ -28,7 +28,10 @@ from PySide6.QtWidgets import (
 from src.ui.animated_toggle import AnimatedToggle as QCheckBox
 from src.ui.widget_registry import WIDGET_DEFINITIONS
 from src.i18n import tr
-from src.widget.base.editor_layout import add_editor_tab
+from src.widget.base.editor_layout import (
+    add_editor_tab,
+    fit_window_to_screen,
+)
 from src.widget.base.style import apply_editor_style
 from src.widget.base.config_defaults import config_bool
 from src.widget.url.network_share import (
@@ -86,7 +89,7 @@ class UrlEditor(QDialog):
         self.privacy_link_line: QLineEdit | None = None
         self.privacy_status_label: QLabel | None = None
         self.setWindowTitle("Compartilhamento de widgets na rede")
-        self.resize(860, 720)
+        fit_window_to_screen(self, 860, 720)
         root = QVBoxLayout(self)
         tabs = QTabWidget()
         root.addWidget(tabs, 1)
@@ -308,7 +311,8 @@ class UrlEditor(QDialog):
         privacy_form.addRow(self.privacy_diagnostic_button)
         self._privacy_status_timer = QTimer(self)
         self._privacy_status_timer.timeout.connect(
-            self._refresh_privacy_status
+            lambda: (self._refresh_status(),
+                     self._refresh_privacy_status())
         )
         self._privacy_status_timer.start(500)
         connection_page.addWidget(privacy)
@@ -419,15 +423,38 @@ class UrlEditor(QDialog):
             bases.append(mdns_url)
         return bases
 
+    def _server_status(self) -> dict[str, Any]:
+        if self._status_provider is None:
+            return {}
+        try:
+            return dict(self._status_provider() or {})
+        except Exception:
+            return {}
+
     def _refresh_status(self) -> None:
         enabled = sharing_enabled(self.config)
+        # LIGADO de verdade: ativado nao basta, o servidor precisa
+        # estar ouvindo; se nao subiu, mostra o erro em vez de
+        # prometer que o link abre.
+        status = self._server_status()
+        listening = config_bool(status.get("server_listening"), False)
         if self.status_label is not None:
-            if enabled:
+            if enabled and listening:
                 self.status_label.setText(
                     "● SERVIDOR LIGADO — o link abaixo já abre no "
                     "celular e no OBS."
                 )
                 self._set_status_object_name("statusOn")
+            elif enabled:
+                error = str(status.get("last_error") or "").strip()
+                self.status_label.setText(
+                    "● ATIVADO, MAS O SERVIDOR NÃO SUBIU — o link "
+                    "abaixo ainda NÃO abre."
+                    + (f" Erro: {error}" if error else
+                       " Aguarde alguns segundos ou desative e "
+                       "ative de novo.")
+                )
+                self._set_status_object_name("statusOff")
             else:
                 self.status_label.setText(
                     "● SERVIDOR DESLIGADO — o link abaixo NÃO vai abrir "

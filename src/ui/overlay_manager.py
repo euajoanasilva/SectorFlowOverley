@@ -111,6 +111,7 @@ class OverlayManager(QObject):
         self.config_data = self._load_config()
         migrated = bool(getattr(self, "_config_migrated", False))
         migrated = self._ensure_profiles() or migrated
+        migrated = self._reapply_current_theme_on_open() or migrated
         migrated = self._migrate_player_background() or migrated
         migrated = self._migrate_race_widget_visual_theme() or migrated
         if migrated:
@@ -151,6 +152,46 @@ class OverlayManager(QObject):
         self._last_privacy_overlays_active = False
         self._last_overlay_log_at = 0.0
 
+    def _theme_baselines_for(self, widgets: dict[str, Any]) -> dict[str, Any]:
+        """Linha de base confiavel: salva, senao reconstruida dos defaults.
+
+        Sem baseline nem defaults nao ha como distinguir manual de
+        fabrica; nesse caso o chamador deve tratar como explicito
+        (ver apply_theme) em vez de fingir conservador e apagar tudo.
+        """
+        baselines = self.config_data.get("theme_baseline")
+        if isinstance(baselines, dict) and baselines:
+            return baselines
+        defaults = self.config_data.get("defaults")
+        if isinstance(defaults, dict) and defaults:
+            return defaults
+        return {}
+
+    def _reapply_current_theme_on_open(self) -> bool:
+        """Chave nova/restore/abertura nao nascem Alto contraste.
+
+        Com tema Broadcast (ou outro) escolhido, genericas ainda no
+        valor de fabrica sao recoloridas na abertura; manual
+        diferente da linha de base e preservado.
+        """
+        widgets = self.config_data.get("widgets")
+        if not isinstance(widgets, dict) or not widgets:
+            return False
+        baselines = self._theme_baselines_for(widgets)
+        if not baselines:
+            return False
+        themed, new_baselines = apply_theme_to_widgets(
+            widgets,
+            get_theme(self.theme_id),
+            baselines=baselines,
+            explicit=False,
+        )
+        if themed == widgets and new_baselines == baselines:
+            return False
+        self.config_data["widgets"] = themed
+        self.config_data["theme_baseline"] = new_baselines
+        return True
+
     @property
     def active_profile_id(self) -> str:
         return str(self.config_data.get("active_profile", "standard"))
@@ -185,6 +226,10 @@ class OverlayManager(QObject):
             "name": cleaned,
             "mode": "engineer" if mode == "engineer" else "standard",
             "widgets": deepcopy(self.config_data.get("widgets", {})),
+            # Clone nasce igual: a linha de base vai junto, senao a
+            # primeira troca para o clone recoloria o que era manual.
+            "theme_baseline": deepcopy(
+                self.config_data.get("theme_baseline", {})),
         }
         self.save_config()
         return profile_id
@@ -219,21 +264,31 @@ class OverlayManager(QObject):
         profiles = self.config_data.get("profiles", {})
         if profile_id not in profiles or profile_id == self.active_profile_id:
             return
+        # Guarda a linha de base do perfil que sai e usa a do
+        # destino: trocar de perfil nao pode apagar cor/fonte
+        # manual generica do destino (a aplicacao explicita antiga
+        # destruia). Conservador: generica ainda no valor de
+        # fabrica/linha de base segue o tema atual; manual fica.
+        outgoing = profiles.get(self.active_profile_id)
+        if isinstance(outgoing, dict):
+            outgoing["theme_baseline"] = deepcopy(
+                self.config_data.get("theme_baseline", {}))
         self._sync_active_profile()
         target = deepcopy(profiles[profile_id].get("widgets", {}))
         if not isinstance(target, dict):
             target = {}
-        # O tema escolhido vale para todos os perfis: apply_theme so
-        # recolore o perfil ativo, entao o perfil de destino guardava
-        # as cores antigas e a troca "voltava" as cores enquanto o
-        # menu continuava mostrando o tema escolhido. Reaplica o tema
-        # atual (explicito, como a escolha no menu; cores semanticas
-        # preservadas) sobre a config do destino antes de exibir.
+        target_baselines = profiles[profile_id].get("theme_baseline")
+        if not isinstance(target_baselines, dict) or not target_baselines:
+            defaults = self.config_data.get("defaults")
+            target_baselines = (
+                defaults if isinstance(defaults, dict) else {})
         themed, baselines = apply_theme_to_widgets(
             target,
             get_theme(self.theme_id),
-            explicit=True,
+            baselines=target_baselines,
+            explicit=False,
         )
+        profiles[profile_id]["theme_baseline"] = deepcopy(baselines)
         self.config_data["active_profile"] = profile_id
         self.config_data["widgets"] = themed
         self.config_data["theme_baseline"] = baselines
@@ -598,6 +653,7 @@ class OverlayManager(QObject):
         existing = self.widgets.get("url")
         if isinstance(existing, UrlServerWidget): return existing
         config = deepcopy(self.config_data["widgets"]["url"])
+        config["_global_theme"] = self.theme_id
         widget = UrlServerWidget("url", config)
         self._prepare_widget("url", widget, config)
         self._configure_url_sources()
@@ -846,7 +902,12 @@ class OverlayManager(QObject):
                 config["column_width_reference_total"] = float(reference)
         if widget is not None:
             if hasattr(widget, "update_config"):
-                widget.update_config(deepcopy(config))
+                instance_config = deepcopy(config)
+                if widget_id == "url":
+                    # Pagina do compartilhamento segue o tema
+                    # global, nao Alto contraste fixo.
+                    instance_config["_global_theme"] = self.theme_id
+                widget.update_config(instance_config)
             # Ativar/desativar pelo editor tambem para/religa os
             # timers internos: desativado nao consome nada.
             self._set_widget_timers_active(
@@ -938,19 +999,24 @@ class OverlayManager(QObject):
         widgets = self.config_data.get("widgets", {})
         if not isinstance(widgets, dict):
             widgets = {}
-        baselines = self.config_data.get("theme_baseline")
-        if not isinstance(baselines, dict) or not baselines:
-            baselines = self.config_data.get("defaults", {})
+        baselines = self._theme_baselines_for(widgets)
+        if not explicit and not baselines:
+            # Sem linha de base confiavel nem defaults para
+            # reconstruir: conservador sem base apagaria o manual
+            # do mesmo jeito, so que sem avisar. Explicito assume.
+            explicit = True
         themed, new_baselines = apply_theme_to_widgets(
             widgets,
             theme,
-            baselines=baselines if isinstance(baselines, dict) else None,
+            baselines=baselines or None,
             explicit=explicit,
         )
         self.config_data["theme"] = resolved
         self.config_data["theme_baseline"] = new_baselines
         for widget_id, config in themed.items():
-            if config != widgets.get(widget_id):
+            # URL nao tem chave generica para recolorir, mas a
+            # pagina dela segue o tema global: atualiza sempre.
+            if config != widgets.get(widget_id) or widget_id == "url":
                 self.update_widget_config(widget_id, config)
         self.save_config()
         self.theme_changed.emit(resolved)
@@ -972,6 +1038,17 @@ class OverlayManager(QObject):
         restored = restored_widget_config(default, current)
         if restored is None:
             return
+        # Restore nao nasce Alto contraste com outro tema escolhido:
+        # genericas no valor de fabrica seguem o tema atual
+        # (semanticas do padrao ficam).
+        themed, _baselines = apply_theme_to_widgets(
+            {widget_id: restored},
+            get_theme(self.theme_id),
+            baselines={widget_id: default}
+            if isinstance(default, dict) else None,
+            explicit=False,
+        )
+        restored = themed.get(widget_id, restored)
         self.update_widget_config(
             widget_id,
             restored,
@@ -1944,6 +2021,7 @@ class OverlayManager(QObject):
         width: float,
         height: float,
         profile_id: str = "",
+        monitor: Any = None,
     ) -> None:
         requested_profile = str(profile_id or "")
         active_profile = self.active_profile_id
@@ -1959,11 +2037,32 @@ class OverlayManager(QObject):
         config.setdefault("position", {})
         config.setdefault("size", {})
         minimum_width, minimum_height = self._geometry_minimum_ratios(widget_id)
-        config["position"]["x"] = max(0.0, min(1.0, x))
-        config["position"]["y"] = max(0.0, min(1.0, y))
-        config["size"]["width"] = max(minimum_width, min(1.0, width))
-        config["size"]["height"] = max(minimum_height, min(1.0, height))
+        saved_width = max(minimum_width, min(1.0, width))
+        saved_height = max(minimum_height, min(1.0, height))
+        # Preso a tela: arrastar para fora nao grava posicao
+        # inacessivel (x + largura nunca passa de 1).
+        config["position"]["x"] = max(
+            0.0, min(1.0 - saved_width, x))
+        config["position"]["y"] = max(
+            0.0, min(1.0 - saved_height, y))
+        config["size"]["width"] = saved_width
+        config["size"]["height"] = saved_height
         config["scale"] = 1.0
+        # Monitor onde o widget foi solto: sem gravar, arrastar
+        # para outro monitor voltava ao antigo na reabertura.
+        resolved_monitor = monitor
+        if resolved_monitor is None:
+            instance = self.widgets.get(widget_id)
+            screen = instance.screen() if instance is not None else None
+            if screen is not None:
+                screens = QGuiApplication.screens()
+                if screen in screens:
+                    resolved_monitor = screens.index(screen)
+        if resolved_monitor is not None:
+            try:
+                config["monitor"] = max(0, int(resolved_monitor))
+            except (TypeError, ValueError):
+                pass
         widget = (
             self.widgets.get(widget_id)
             if not requested_profile or requested_profile == active_profile
