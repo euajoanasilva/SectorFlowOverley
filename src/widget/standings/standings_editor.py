@@ -31,6 +31,7 @@ from src.widget.base.config_defaults import (
     config_bool,
     standings_default,
 )
+from src.widget.base.default_flag_controls import add_default_flag_rows
 from src.widget.base.editor_layout import (
     build_editor_tabs,
     fit_window_to_screen,
@@ -215,6 +216,8 @@ class StandingsEditor(QDialog):
             check.setChecked(self._checked(key, default))
             check.toggled.connect(lambda value, current=key: self._set(current, value))
             form.addRow(label, check)
+
+        add_default_flag_rows(form, self.config, self._set, self)
 
         name_format = QComboBox()
         name_format.addItem("Nome completo (Romario Santos)", "full")

@@ -101,6 +101,15 @@ class DeltaRenderer:
             True,
         )
 
+        # Bandeira padrao do anuncio segue a config do Delta
+        # (padrao do programa / imagem propria / globinho).
+        self.flag_store.update_config({
+            "use_flag_images": True,
+            "flag_cache_directory": "data/flags",
+            "flag_provider_url": CountryFlagStore.DEFAULT_URL,
+            "default_flag_mode": config.get("default_flag_mode", ""),
+            "default_flag_image": config.get("default_flag_image", ""),
+        })
         colors = config.get("colors", {})
         if not isinstance(colors, dict):
             colors = {}

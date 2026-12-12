@@ -1009,5 +1009,12 @@
   "Erro ao exportar padrão": "导出默认布局时出错",
   "Layout salvo em {path}. Para um usuário novo já abrir com esse layout, coloque o arquivo ao lado do programa com o nome {filename} (no instalador, ele entra junto se estiver em src/config na hora de gerar). Quem já usa o programa pode importar pelo botão Importar padrão, sem perder o perfil atual.": "布局已保存到 {path}。要让新用户打开时就是这个布局，请把文件以 {filename} 为名放在程序旁边（生成安装程序时如果它在 src/config 中，就会一起打包）。现有用户可以用“导入默认布局”按钮导入，不会丢失当前配置。",
   "Erro ao importar padrão": "导入默认布局时出错",
-  "O arquivo não é um layout do SectorFlow.": "该文件不是 SectorFlow 布局。"
+  "O arquivo não é um layout do SectorFlow.": "该文件不是 SectorFlow 布局。",
+  "Bandeira padrão (sem país):": "默认旗帜（无国家）：",
+  "Padrão do programa": "程序默认",
+  "Imagem própria": "自定义图片",
+  "Globinho terrestre": "小地球仪",
+  "Imagem da bandeira padrão:": "默认旗帜图片：",
+  "Sem imagem escolhida: usa a padrão do programa": "未选择图片：使用程序默认",
+  "Escolher imagem da bandeira padrão": "选择默认旗帜图片"
 }

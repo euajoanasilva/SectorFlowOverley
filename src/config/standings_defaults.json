@@ -133,6 +133,8 @@
   "show_header_split": true,
   "show_position_change": true,
   "use_flag_images": true,
+  "default_flag_mode": "program",
+  "default_flag_image": "",
   "flag_provider_url": "https://flagcdn.com/40x30/{code}.png",
   "flag_cache_directory": "data/flags",
   "flag_download_timeout_seconds": 3.0,

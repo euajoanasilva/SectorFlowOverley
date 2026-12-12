@@ -1009,5 +1009,12 @@
   "Erro ao exportar padrão": "Fehler beim Exportieren des Standards",
   "Layout salvo em {path}. Para um usuário novo já abrir com esse layout, coloque o arquivo ao lado do programa com o nome {filename} (no instalador, ele entra junto se estiver em src/config na hora de gerar). Quem já usa o programa pode importar pelo botão Importar padrão, sem perder o perfil atual.": "Layout gespeichert in {path}. Damit ein neuer Benutzer mit diesem Layout startet, legen Sie die Datei mit dem Namen {filename} neben das Programm (im Installer ist sie enthalten, wenn sie beim Erstellen in src/config liegt). Bestehende Benutzer können sie mit der Schaltfläche Standard importieren importieren, ohne ihr aktuelles Profil zu verlieren.",
   "Erro ao importar padrão": "Fehler beim Importieren des Standards",
-  "O arquivo não é um layout do SectorFlow.": "Die Datei ist kein SectorFlow-Layout."
+  "O arquivo não é um layout do SectorFlow.": "Die Datei ist kein SectorFlow-Layout.",
+  "Bandeira padrão (sem país):": "Standardflagge (kein Land):",
+  "Padrão do programa": "Programmstandard",
+  "Imagem própria": "Eigenes Bild",
+  "Globinho terrestre": "Erdglobus",
+  "Imagem da bandeira padrão:": "Bild der Standardflagge:",
+  "Sem imagem escolhida: usa a padrão do programa": "Kein Bild gewählt: Programmstandard wird verwendet",
+  "Escolher imagem da bandeira padrão": "Bild der Standardflagge auswählen"
 }

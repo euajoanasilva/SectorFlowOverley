@@ -20,11 +20,11 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any
 
-from src.widget.base.config_defaults import config_bool
+from src.widget.base.config_defaults import config_bool, default_flag_mode
 from src.ui.performance import BoundedCache
 
 from PySide6.QtCore import QObject, Qt, QUrl
-from PySide6.QtGui import QPixmap
+from PySide6.QtGui import QColor, QFont, QPainter, QPixmap
 from PySide6.QtNetwork import (
     QNetworkAccessManager,
     QNetworkReply,
@@ -305,10 +305,13 @@ def default_flag_path(project_root: Path, config: dict[str, Any]) -> Path:
     (relativo a raiz do projeto ou absoluto); sem a chave, vale
     ``images/flags/default_country.png``.
     """
-    configured = str(
-        config.get("default_flag_image", "images/flags/default_country.png")
-        or "images/flags/default_country.png"
-    ).strip()
+    if default_flag_mode(config) != "custom":
+        configured = "images/flags/default_country.png"
+    else:
+        configured = str(
+            config.get("default_flag_image", "")
+            or "images/flags/default_country.png"
+        ).strip()
     candidate = Path(configured)
     if not candidate.is_absolute():
         candidate = Path(project_root) / candidate
@@ -323,10 +326,12 @@ class CountryFlagStore(QObject):
     para as proximas execucoes.
 
     Pais desconhecido (sem codigo resolvivel) ou bandeira que nao
-    baixou (falha registrada) usa a bandeira padrao da Joana
+    baixou (falha registrada) usa a bandeira padrao escolhida pelo
+    usuario (``default_flag_mode``): a imagem rosa/preta do programa
     (``images/flags/default_country.png``; copia embutida em
     ``default_flag_image.py`` quando o arquivo nao esta em disco),
-    nunca o globo. Com ``use_flag_images`` desligado, nada muda: o
+    uma imagem propria (``default_flag_image``) ou o globinho
+    terrestre. Com ``use_flag_images`` desligado, nada muda: o
     widget continua no emoji, como o usuario configurou.
     """
 
@@ -357,8 +362,9 @@ class CountryFlagStore(QObject):
         previous_cache = str(
             self.config.get("flag_cache_directory", "data/flags")
         )
-        previous_default = str(
-            self.config.get("default_flag_image", "")
+        previous_default = (
+            str(self.config.get("default_flag_image", "")),
+            default_flag_mode(self.config),
         )
         self.config = dict(config)
         current_url = str(
@@ -367,8 +373,9 @@ class CountryFlagStore(QObject):
         current_cache = str(
             self.config.get("flag_cache_directory", "data/flags")
         )
-        current_default = str(
-            self.config.get("default_flag_image", "")
+        current_default = (
+            str(self.config.get("default_flag_image", "")),
+            default_flag_mode(self.config),
         )
         if (previous_url, previous_cache, previous_default) != (
             current_url,
@@ -452,6 +459,11 @@ class CountryFlagStore(QObject):
     def _default_pixmap(self, width: int, height: int) -> QPixmap | None:
         if not config_bool(self.config.get("use_flag_images", True), True):
             return None
+        if default_flag_mode(self.config) == "globe":
+            # Usuario desativou a bandeira padrao: globinho terrestre
+            # no lugar dela, tambem quando o pais e conhecido mas a
+            # bandeira nao baixou (quem chama nao precisa decidir).
+            return self._globe_pixmap(width, height)
         cache_key = (self._DEFAULT_KEY, width, height)
         cached = self._pixmaps.get(cache_key)
         if cached is not None:
@@ -477,6 +489,32 @@ class CountryFlagStore(QObject):
                 return None
             self._originals[self._DEFAULT_KEY] = source
         return self._scaled(source, cache_key, width, height)
+
+    def _globe_pixmap(self, width: int, height: int) -> QPixmap | None:
+        cache_key = ("__globe__", width, height)
+        cached = self._pixmaps.get(cache_key)
+        if cached is not None:
+            self._pixmaps.move_to_end(cache_key)
+            return cached
+        pixmap = QPixmap(width, height)
+        pixmap.fill(QColor(0, 0, 0, 0))
+        painter = QPainter(pixmap)
+        try:
+            font = QFont("Segoe UI Emoji")
+            font.setPixelSize(max(8, int(min(width, height) * 0.92)))
+            painter.setFont(font)
+            painter.setPen(QColor("#FFFFFF"))
+            painter.drawText(
+                pixmap.rect(), Qt.AlignmentFlag.AlignCenter, "\U0001F310"
+            )
+        finally:
+            painter.end()
+        if pixmap.isNull():
+            return None
+        self._pixmaps[cache_key] = pixmap
+        while len(self._pixmaps) > self.MAX_PIXMAP_CACHE:
+            self._pixmaps.popitem(last=False)
+        return pixmap
 
     def _schedule(self, iso: str) -> None:
         if not config_bool(self.config.get("use_flag_images", True), True):

@@ -25,6 +25,32 @@ from typing import Any, Mapping
 DELTA_MIN_PANEL_OPACITY = 0.88
 
 
+# Bandeira padrao (sem pais identificado ou download falhou):
+# "program" = imagem rosa/preta do programa, "custom" = imagem
+# escolhida pelo usuario em ``default_flag_image``, "globe" =
+# globinho terrestre no lugar dela. Vale no Standings, no Relative
+# e no anuncio de volta mais rapida do Delta (mesmo store).
+DEFAULT_FLAG_MODES = ("program", "custom", "globe")
+DEFAULT_FLAG_IMAGE_PATH = "images/flags/default_country.png"
+
+
+def default_flag_mode(config: Any) -> str:
+    """Modo efetivo da bandeira padrao, tolerante a config antiga.
+
+    Sem a chave, config antiga que ja apontava outra imagem em
+    ``default_flag_image`` continua usando a imagem dela (custom);
+    o resto nasce no padrao do programa, como sempre foi.
+    """
+    if isinstance(config, Mapping):
+        mode = str(config.get("default_flag_mode", "") or "").strip().lower()
+        if mode in DEFAULT_FLAG_MODES:
+            return mode
+        image = str(config.get("default_flag_image", "") or "").strip()
+        if image and image.replace("\\", "/") != DEFAULT_FLAG_IMAGE_PATH:
+            return "custom"
+    return "program"
+
+
 def config_bool(value: Any, default: bool = False) -> bool:
     """Interpreta booleanos de configuração sem cair na armadilha do texto.
 
@@ -117,6 +143,8 @@ DELTA_DEFAULTS: dict[str, Any] = {
     "sector_background_opacity": 0.92,
     "sector_tolerance_seconds": 0.001,
     "font_family": "Segoe UI",
+    "default_flag_mode": "program",
+    "default_flag_image": "",
 }
 
 # Cores de fábrica do Delta: o botão de cor do editor mostra isto quando
@@ -244,6 +272,8 @@ _STANDINGS_COMMON: dict[str, Any] = {
     "auto_fit_height": True,
     "logo_directory": "images/logos",
     "badge_directory": "images/badge",
+    "default_flag_mode": "program",
+    "default_flag_image": "",
     # Fonte de dados (config única, a do Standings — ver abaixo).
     "enable_local_api": True,
     "local_poll_interval_seconds": 15,

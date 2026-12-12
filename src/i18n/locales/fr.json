@@ -1009,5 +1009,12 @@
   "Erro ao exportar padrão": "Erreur lors de l'export par défaut",
   "Layout salvo em {path}. Para um usuário novo já abrir com esse layout, coloque o arquivo ao lado do programa com o nome {filename} (no instalador, ele entra junto se estiver em src/config na hora de gerar). Quem já usa o programa pode importar pelo botão Importar padrão, sem perder o perfil atual.": "Disposition enregistrée dans {path}. Pour qu'un nouvel utilisateur ouvre déjà avec cette disposition, placez le fichier à côté du programme sous le nom {filename} (dans l'installateur, il est inclus s'il se trouve dans src/config lors de la génération). Les utilisateurs actuels peuvent l'importer avec le bouton Importer par défaut, sans perdre leur profil actuel.",
   "Erro ao importar padrão": "Erreur lors de l'import par défaut",
-  "O arquivo não é um layout do SectorFlow.": "Le fichier n'est pas une disposition SectorFlow."
+  "O arquivo não é um layout do SectorFlow.": "Le fichier n'est pas une disposition SectorFlow.",
+  "Bandeira padrão (sem país):": "Drapeau par défaut (sans pays) :",
+  "Padrão do programa": "Par défaut du programme",
+  "Imagem própria": "Image personnalisée",
+  "Globinho terrestre": "Petit globe terrestre",
+  "Imagem da bandeira padrão:": "Image du drapeau par défaut :",
+  "Sem imagem escolhida: usa a padrão do programa": "Aucune image choisie : celle du programme est utilisée",
+  "Escolher imagem da bandeira padrão": "Choisir l'image du drapeau par défaut"
 }

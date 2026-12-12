@@ -1016,5 +1016,12 @@
   "Erro ao exportar padrão": "Error exporting default",
   "Layout salvo em {path}. Para um usuário novo já abrir com esse layout, coloque o arquivo ao lado do programa com o nome {filename} (no instalador, ele entra junto se estiver em src/config na hora de gerar). Quem já usa o programa pode importar pelo botão Importar padrão, sem perder o perfil atual.": "Layout saved to {path}. For a new user to open with this layout, place the file next to the program named {filename} (in the installer, it is included if it is in src/config when building). Existing users can import it with the Import default button, without losing their current profile.",
   "Erro ao importar padrão": "Error importing default",
-  "O arquivo não é um layout do SectorFlow.": "The file is not a SectorFlow layout."
+  "O arquivo não é um layout do SectorFlow.": "The file is not a SectorFlow layout.",
+  "Bandeira padrão (sem país):": "Default flag (no country):",
+  "Padrão do programa": "Program default",
+  "Imagem própria": "Custom image",
+  "Globinho terrestre": "Earth globe",
+  "Imagem da bandeira padrão:": "Default flag image:",
+  "Sem imagem escolhida: usa a padrão do programa": "No image chosen: uses the program default",
+  "Escolher imagem da bandeira padrão": "Choose default flag image"
 }

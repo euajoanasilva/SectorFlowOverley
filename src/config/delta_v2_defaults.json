@@ -24,6 +24,8 @@
   "delta_smoothing": 12,
   "history_points": 240,
   "fastest_lap_show_seconds": 5,
+  "default_flag_mode": "program",
+  "default_flag_image": "",
   "fastest_lap_fade_seconds": 0.3,
   "fastest_lap_always_visible": false,
   "fastest_lap_scope": "all_classes",

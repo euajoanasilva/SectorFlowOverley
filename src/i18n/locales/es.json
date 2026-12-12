@@ -1009,5 +1009,12 @@
   "Erro ao exportar padrão": "Error al exportar el predeterminado",
   "Layout salvo em {path}. Para um usuário novo já abrir com esse layout, coloque o arquivo ao lado do programa com o nome {filename} (no instalador, ele entra junto se estiver em src/config na hora de gerar). Quem já usa o programa pode importar pelo botão Importar padrão, sem perder o perfil atual.": "Diseño guardado en {path}. Para que un usuario nuevo ya abra con este diseño, coloca el archivo junto al programa con el nombre {filename} (en el instalador, se incluye si está en src/config al generarlo). Quien ya usa el programa puede importarlo con el botón Importar predeterminado, sin perder su perfil actual.",
   "Erro ao importar padrão": "Error al importar el predeterminado",
-  "O arquivo não é um layout do SectorFlow.": "El archivo no es un diseño de SectorFlow."
+  "O arquivo não é um layout do SectorFlow.": "El archivo no es un diseño de SectorFlow.",
+  "Bandeira padrão (sem país):": "Bandera predeterminada (sin país):",
+  "Padrão do programa": "Predeterminada del programa",
+  "Imagem própria": "Imagen propia",
+  "Globinho terrestre": "Globito terráqueo",
+  "Imagem da bandeira padrão:": "Imagen de la bandera predeterminada:",
+  "Sem imagem escolhida: usa a padrão do programa": "Sin imagen elegida: usa la predeterminada del programa",
+  "Escolher imagem da bandeira padrão": "Elegir imagen de la bandera predeterminada"
 }

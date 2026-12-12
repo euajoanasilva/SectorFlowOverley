@@ -1009,5 +1009,12 @@
   "Erro ao exportar padrão": "기본값 내보내기 오류",
   "Layout salvo em {path}. Para um usuário novo já abrir com esse layout, coloque o arquivo ao lado do programa com o nome {filename} (no instalador, ele entra junto se estiver em src/config na hora de gerar). Quem já usa o programa pode importar pelo botão Importar padrão, sem perder o perfil atual.": "레이아웃이 {path}에 저장되었습니다. 새 사용자가 이 레이아웃으로 열게 하려면 파일을 {filename} 이름으로 프로그램 옆에 두세요(설치 프로그램에는 생성 시 src/config에 있으면 함께 포함됩니다). 기존 사용자는 기본값 가져오기 버튼으로 현재 프로필을 잃지 않고 가져올 수 있습니다.",
   "Erro ao importar padrão": "기본값 가져오기 오류",
-  "O arquivo não é um layout do SectorFlow.": "이 파일은 SectorFlow 레이아웃이 아닙니다."
+  "O arquivo não é um layout do SectorFlow.": "이 파일은 SectorFlow 레이아웃이 아닙니다.",
+  "Bandeira padrão (sem país):": "기본 플래그(국가 없음):",
+  "Padrão do programa": "프로그램 기본값",
+  "Imagem própria": "사용자 이미지",
+  "Globinho terrestre": "지구본",
+  "Imagem da bandeira padrão:": "기본 플래그 이미지:",
+  "Sem imagem escolhida: usa a padrão do programa": "선택한 이미지 없음: 프로그램 기본값 사용",
+  "Escolher imagem da bandeira padrão": "기본 플래그 이미지 선택"
 }

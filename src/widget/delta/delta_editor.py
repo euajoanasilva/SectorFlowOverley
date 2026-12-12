@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 )
 
 from src.ui.animated_toggle import AnimatedToggle as QCheckBox
+from src.widget.base.default_flag_controls import add_default_flag_rows
 from src.widget.base.editor_layout import (
     build_editor_tabs,
     fit_window_to_screen,
@@ -315,6 +316,7 @@ class DeltaEditor(QDialog):
             "Mostrar logo do fabricante:",
             show_logo,
         )
+        add_default_flag_rows(form, self.config, self._set_root, self)
 
         self.content_layout.addWidget(group)
 

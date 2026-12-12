@@ -1009,5 +1009,12 @@
   "Erro ao exportar padrão": "Błąd eksportu domyślnego",
   "Layout salvo em {path}. Para um usuário novo já abrir com esse layout, coloque o arquivo ao lado do programa com o nome {filename} (no instalador, ele entra junto se estiver em src/config na hora de gerar). Quem já usa o programa pode importar pelo botão Importar padrão, sem perder o perfil atual.": "Układ zapisano w {path}. Aby nowy użytkownik otwierał program z tym układem, umieść plik obok programu pod nazwą {filename} (w instalatorze zostanie dołączony, jeśli podczas tworzenia będzie w src/config). Obecni użytkownicy mogą go zaimportować przyciskiem Importuj domyślny, bez utraty bieżącego profilu.",
   "Erro ao importar padrão": "Błąd importu domyślnego",
-  "O arquivo não é um layout do SectorFlow.": "Plik nie jest układem SectorFlow."
+  "O arquivo não é um layout do SectorFlow.": "Plik nie jest układem SectorFlow.",
+  "Bandeira padrão (sem país):": "Domyślna flaga (brak kraju):",
+  "Padrão do programa": "Domyślna programu",
+  "Imagem própria": "Własny obraz",
+  "Globinho terrestre": "Globusik ziemski",
+  "Imagem da bandeira padrão:": "Obraz domyślnej flagi:",
+  "Sem imagem escolhida: usa a padrão do programa": "Nie wybrano obrazu: używana jest domyślna programu",
+  "Escolher imagem da bandeira padrão": "Wybierz obraz domyślnej flagi"
 }
