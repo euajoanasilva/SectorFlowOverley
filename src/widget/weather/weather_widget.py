@@ -67,7 +67,11 @@ from .weather_predictor import (
 )
 from src.ui.performance import StructuralGate, structural_signature
 from src.widget.base.config_defaults import config_bool
-from src.widget.base.text_fit import clamp_geometry, measure_text_width
+from src.widget.base.text_fit import (
+    clamp_geometry,
+    measure_text_width,
+    resize_width_from_delta,
+)
 
 
 PROJECT_ROOT = Path(
@@ -145,6 +149,7 @@ class WeatherWidget(QWidget):
         self._drag_offset = QPoint()
         self._resize_start_global = QPoint()
         self._resize_start_width = 0
+        self._resize_start_height = 0
         self._responsive_scale = 1.0
         self._metrics_pending = False
         self._metrics_gate = StructuralGate()
@@ -1517,6 +1522,9 @@ class WeatherWidget(QWidget):
             self._resize_start_width = (
                 self.width()
             )
+            self._resize_start_height = (
+                self.height()
+            )
             self.setCursor(
                 Qt.CursorShape.SizeFDiagCursor
             )
@@ -1545,19 +1553,15 @@ class WeatherWidget(QWidget):
                 event.globalPosition().toPoint()
                 - self._resize_start_global
             )
-            start_height = max(1, self.height())
-            width_from_x = self._resize_start_width + delta.x()
-            width_from_y = self._resize_start_width + delta.y() * (
-                self._resize_start_width / start_height
-            )
             self.resize(
                 max(
                     self.minimumWidth(),
-                    round(
-                        width_from_x
-                        if abs(delta.x()) >= abs(delta.y())
-                        else width_from_y
-                    ),
+                    round(resize_width_from_delta(
+                        self._resize_start_width,
+                        getattr(self, "_resize_start_height", 0)
+                        or self.height(),
+                        delta.x(), delta.y(),
+                    )),
                 ),
                 self.height(),
             )

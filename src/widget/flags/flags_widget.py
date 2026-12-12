@@ -48,6 +48,7 @@ from src.widget.base.text_fit import (
     clamp_geometry,
     common_fit_factor,
     measure_text_width,
+    resize_width_from_delta,
 )
 from src.ui.performance import (
     StructuralGate,
@@ -1866,11 +1867,11 @@ class FlagsWidget(QWidget):
                 event.globalPosition().toPoint()
                 - self._resize_start_global
             )
-            # A altura do Flags é calculada pelo conteúdo. Usar delta.y()
-            # para alterar a largura multiplicava poucos pixels pela razão
-            # largura/altura e causava saltos, sobretudo perto de 110 px.
+            # A altura do Flags é calculada pelo conteúdo; o eixo que
+            # mais muda a escala manda na largura (sem saltos).
             chosen = self._resize_width_from_delta(
                 self._resize_start_width,
+                self._resize_start_height,
                 delta,
             )
 
@@ -1904,10 +1905,18 @@ class FlagsWidget(QWidget):
     @staticmethod
     def _resize_width_from_delta(
         start_width: int,
+        start_height: int,
         delta: QPoint,
     ) -> int:
-        """Redimensiona 1 px de largura para cada 1 px horizontal."""
-        return int(start_width) + int(delta.x())
+        """Largura pelo eixo que mais muda a escala.
+
+        Altura segue o conteudo; arrastar na vertical escala o
+        widget inteiro. O eixo dominante e relativo ao tamanho
+        inicial, sem o salto de multiplicar delta.y() pela razao
+        largura/altura num arraste horizontal.
+        """
+        return round(resize_width_from_delta(
+            start_width, start_height, delta.x(), delta.y()))
 
     def mouseReleaseEvent(
         self,

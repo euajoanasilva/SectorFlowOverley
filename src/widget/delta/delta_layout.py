@@ -18,6 +18,7 @@ class DeltaLayout:
     fastest: QRectF | None
     sectors: QRectF | None
     preferred_height: int
+    scale: float = 1.0
 
 
 class DeltaLayoutEngine:
@@ -92,10 +93,39 @@ class DeltaLayoutEngine:
         )
         preferred = int(margin * 2 + content_height)
 
+        # Sem auto-ajuste, altura menor que o conteudo cortava as
+        # secoes de baixo: encolhe a escala inteira (fonte, secoes e
+        # respiros juntos) ate caber na altura, sem deformar.
+        if 0 < bounds.height() < preferred and width_scale > 0.05:
+            reduced = width_scale * bounds.height() / preferred
+            synthetic = QRectF(
+                bounds.left(), bounds.top(),
+                max(40.0, self.BASE_WIDTH * reduced), bounds.height(),
+            )
+            fitted = self.build(synthetic, config, fastest_count)
+            # Mantem a largura real: secoes ocupam a largura toda,
+            # so a escala vertical/conteudo encolheu.
+            fitted.outer = QRectF(
+                bounds.left() + margin, fitted.outer.top(),
+                max(40.0, bounds.width() - margin * 2),
+                fitted.outer.height(),
+            )
+            for name in ("header", "delta_bar", "history",
+                         "fastest", "sectors"):
+                rect = getattr(fitted, name)
+                if rect is not None:
+                    setattr(fitted, name, QRectF(
+                        fitted.outer.left(), rect.top(),
+                        fitted.outer.width(), rect.height(),
+                    ))
+            fitted.preferred_height = preferred
+            return fitted
+
         content_width = max(40.0, bounds.width() - margin * 2)
+        # Altura excedente vira margem simetrica, nunca secao esticada.
         outer = QRectF(
             bounds.left() + margin,
-            bounds.top() + margin,
+            bounds.top() + max(margin, (bounds.height() - content_height) / 2.0),
             content_width,
             content_height,
         )
@@ -160,6 +190,7 @@ class DeltaLayoutEngine:
             # Sem piso alto: só a volta mais rápida (ou só o
             # cabeçalho) não pode deixar um buraco vazio embaixo.
             preferred_height=max(48, preferred),
+            scale=width_scale,
         )
 
     def preferred_height(

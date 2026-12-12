@@ -25,7 +25,11 @@ from src.widget.base.style import (
     opaque_enough,
 )
 from src.widget.base.config_defaults import config_bool
-from src.widget.base.text_fit import measure_text_height, measure_text_width
+from src.widget.base.text_fit import (
+    measure_text_height,
+    measure_text_width,
+    proportional_content_rect,
+)
 from src.widget.base.units import convert_speed_kmh
 
 
@@ -142,7 +146,12 @@ class DriverPanelRenderer:
             "abs_highlight": QColor(color_cfg.get("abs_highlight", "#FF8A00")),
         }
 
-        scale = max(0.12, min(2.5, min(bounds.width() / 1600.0, bounds.height() / 650.0)))
+        # Conteudo proporcional 1600x650 centrado: esticar um eixo so
+        # vira margem, secoes/fontes nao deformam nem se espalham.
+        _cx, _cy, _cw, _ch, _cs = proportional_content_rect(
+            bounds.width(), bounds.height(), 1600.0, 650.0)
+        bounds = QRectF(bounds.left() + _cx, bounds.top() + _cy, _cw, _ch)
+        scale = max(0.12, min(2.5, _cs))
         radius = max(0.0, min(48.0, float(config.get("border_radius", 0.0))) * scale)
         elements = config.get("elements", {})
         show = lambda key: config_bool(elements.get(key, True), True)
