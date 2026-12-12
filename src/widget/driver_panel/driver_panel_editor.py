@@ -397,6 +397,7 @@ class DriverPanelEditor(QDialog):
         add_threshold("rpm_blue_2_start", "2ª luz azul:", 0.965, 0.0)
         add_threshold("rpm_bar_flash_start", "Piscar barra em vermelho/roxo:", 0.97, 0.0)
         form.addRow(QLabel("Luzes superiores — mantidas como estavam:"))
+        add_threshold("shift_start", "Início das luzes superiores:", 0.88)
         add_threshold("shift_light_1", "1ª luz superior:", 0.91)
         add_threshold("shift_light_2", "2ª luz superior:", 0.94)
         add_threshold("shift_light_3", "3ª luz superior:", 0.96)
@@ -645,6 +646,7 @@ class DriverPanelEditor(QDialog):
             ("wheel", "Volante"),
             ("steering_marker", "Bolinha indicadora do volante"),
             ("border", "Borda"),
+            ("edit_border", "Borda de edição"),
         ):
             button = QPushButton(
                 self.config.setdefault(

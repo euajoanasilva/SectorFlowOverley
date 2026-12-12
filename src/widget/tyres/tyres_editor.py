@@ -79,8 +79,12 @@ class TyresEditor(QDialog):
         build_editor_tabs(root, self, (
             ("Geral", (self._build_data, self._build_units,)),
             ("Temperaturas", (self._build_lmp3_temperature, self._build_lmp2_temperature, self._build_gte_temperature, self._build_gt3_temperature, self._build_hyper_temperature,)),
-            ("Alertas", (self._build_thresholds,)),
-            ("Layout e aparência", (self._build_responsive, self._build_appearance, self._build_fonts,)),
+            ("Alertas", (self._build_thresholds, self._build_temperature_stale,)),
+            # Aba própria e visível: cada texto tem fonte e tamanho
+            # próprios (pneu e freio separados), sem controle antigo
+            # integrado de fonte base/desgaste confundindo.
+            ("Fontes", (self._build_fonts,)),
+            ("Layout e aparência", (self._build_responsive, self._build_appearance,)),
         ))
 
         actions = QHBoxLayout()
@@ -278,6 +282,16 @@ class TyresEditor(QDialog):
             group
         )
 
+    def _keywords_row(self, form, key: str, default: str) -> None:
+        # Mesmo controle ja existente no GTE: palavras que identificam
+        # o carro quando a classe oficial nao decide sozinha.
+        keywords = QLineEdit(str(self.config.get(key, default)))
+        keywords.setPlaceholderText(default)
+        keywords.editingFinished.connect(
+            lambda: self._set(key, keywords.text())
+        )
+        form.addRow("Identificação do carro:", keywords)
+
     def _build_lmp3_temperature(self) -> None:
         group = QGroupBox("Temperatura especial — LMP3")
         form = QFormLayout(group)
@@ -307,6 +321,7 @@ class TyresEditor(QDialog):
 
         form.addRow("Ativar automaticamente no LMP3:", enabled)
         form.addRow("Leitura principal:", source)
+        self._keywords_row(form, "lmp3_detection_keywords", "lmp3")
         self.content_layout.addWidget(group)
 
     def _build_lmp2_temperature(self) -> None:
@@ -343,6 +358,7 @@ class TyresEditor(QDialog):
 
         form.addRow("Ativar automaticamente no LMP2:", enabled)
         form.addRow("Leitura principal:", source)
+        self._keywords_row(form, "lmp2_detection_keywords", "lmp2")
         self.content_layout.addWidget(group)
 
     def _build_gte_temperature(self) -> None:
@@ -431,6 +447,7 @@ class TyresEditor(QDialog):
 
         form.addRow("Ativar automaticamente no Hypercar:", enabled)
         form.addRow("Leitura principal:", source)
+        self._keywords_row(form, "hyper_detection_keywords", "hyper,hypercar,lmh,lmdh")
         self.content_layout.addWidget(group)
 
     def _build_gt3_temperature(self) -> None:
@@ -464,6 +481,7 @@ class TyresEditor(QDialog):
 
         form.addRow("Ativar automaticamente no GT3:", enabled)
         form.addRow("Leitura principal:", source)
+        self._keywords_row(form, "gt3_detection_keywords", "lmgt3,gt3")
         self.content_layout.addWidget(group)
 
     def _build_units(self) -> None:
@@ -607,6 +625,69 @@ class TyresEditor(QDialog):
                 100.0,
             ),
             (
+                "optimal_cold_delta_c",
+                "Ótimo (seco): margem fria (azul):",
+                0.0,
+                60.0,
+                15.0,
+            ),
+            (
+                "optimal_hot_delta_c",
+                "Ótimo (seco): margem quente (verde):",
+                0.0,
+                60.0,
+                15.0,
+            ),
+            (
+                "optimal_critical_delta_c",
+                "Ótimo (seco): margem crítica (amarelo):",
+                0.0,
+                80.0,
+                30.0,
+            ),
+            (
+                "wet_cold_delta_c",
+                "Ótimo (chuva/Wet): margem fria (azul):",
+                0.0,
+                60.0,
+                8.0,
+            ),
+            (
+                "wet_hot_delta_c",
+                "Ótimo (chuva/Wet): margem quente (verde):",
+                0.0,
+                60.0,
+                5.0,
+            ),
+            (
+                "wet_critical_delta_c",
+                "Ótimo (chuva/Wet): margem crítica (amarelo):",
+                0.0,
+                80.0,
+                12.0,
+            ),
+            (
+                "inter_cold_delta_c",
+                "Ótimo (intermediário): margem fria (azul):",
+                0.0,
+                60.0,
+                10.0,
+            ),
+            (
+                "inter_hot_delta_c",
+                "Ótimo (intermediário): margem quente (verde):",
+                0.0,
+                60.0,
+                7.0,
+            ),
+            (
+                "inter_critical_delta_c",
+                "Ótimo (intermediário): margem crítica (amarelo):",
+                0.0,
+                80.0,
+                16.0,
+            ),
+            (
                 "brake_cool_limit_c",
                 "Freio: fim do frio:",
                 0.0,
@@ -668,6 +749,61 @@ class TyresEditor(QDialog):
         self.content_layout.addWidget(
             group
         )
+
+    def _build_temperature_stale(self) -> None:
+        # Leitura interna travada (valor parado enquanto carcaça/
+        # superfície andam): troca para a leitura alternativa.
+        group = QGroupBox("Temperatura travada")
+        form = QFormLayout(group)
+
+        enabled = QCheckBox()
+        enabled.setChecked(
+            config_bool(
+                self.config.get("temperature_stale_fallback_enabled", True),
+                True,
+            )
+        )
+        enabled.toggled.connect(
+            lambda value: self._set(
+                "temperature_stale_fallback_enabled", value
+            )
+        )
+        form.addRow("Usar leitura alternativa se travar:", enabled)
+
+        for key, label, minimum, maximum, step, decimals, default, suffix in (
+            (
+                "temperature_stale_timeout_s",
+                "Tempo travada para trocar:",
+                1.0, 30.0, 0.5, 1, 3.0, " s",
+            ),
+            (
+                "temperature_stale_epsilon_c",
+                "Variação mínima da camada interna:",
+                0.001, 1.0, 0.01, 3, 0.02, " °C",
+            ),
+            (
+                "temperature_stale_aux_delta_c",
+                "Variação mínima da carcaça/superfície:",
+                0.05, 5.0, 0.05, 2, 0.35, " °C",
+            ),
+            (
+                "temperature_stale_min_speed_kmh",
+                "Velocidade mínima:",
+                0.0, 200.0, 5.0, 0, 20.0, " km/h",
+            ),
+        ):
+            spin = QDoubleSpinBox()
+            spin.setRange(minimum, maximum)
+            spin.setSingleStep(step)
+            spin.setDecimals(decimals)
+            spin.setSuffix(suffix)
+            spin.setValue(float(self.config.get(key, default)))
+            spin.valueChanged.connect(
+                lambda value, current=key: self._set(current, value)
+            )
+            form.addRow(label, spin)
+
+        self.content_layout.addWidget(group)
 
     def _build_responsive(self) -> None:
         group = QGroupBox(
@@ -781,6 +917,27 @@ class TyresEditor(QDialog):
             tyre_height,
         )
 
+        brake_width = QSpinBox()
+        brake_width.setRange(20, 100)
+        brake_width.setValue(
+            int(self.config.get("brake_base_width", 38))
+        )
+        brake_width.valueChanged.connect(
+            lambda value: self._set("brake_base_width", value)
+        )
+
+        brake_height = QSpinBox()
+        brake_height.setRange(20, 120)
+        brake_height.setValue(
+            int(self.config.get("brake_base_height", 40))
+        )
+        brake_height.valueChanged.connect(
+            lambda value: self._set("brake_base_height", value)
+        )
+
+        form.addRow("Largura base do freio:", brake_width)
+        form.addRow("Altura base do freio:", brake_height)
+
         self.content_layout.addWidget(
             group
         )
@@ -856,9 +1013,30 @@ class TyresEditor(QDialog):
             opacity,
         )
 
+        # Piso de 0.88 = legible_panel_opacity do widget; sem a chave
+        # salva vale o mesmo 0.94 que o widget usa ao ler.
+        for key, label in (
+            ("background_opacity", "Opacidade do fundo:"),
+            ("panel_opacity", "Opacidade do fundo do painel:"),
+        ):
+            spin = QDoubleSpinBox()
+            spin.setRange(0.88, 1.00)
+            spin.setSingleStep(0.01)
+            spin.setDecimals(2)
+            spin.setValue(float(self.config.get(key, 0.94)))
+            spin.valueChanged.connect(
+                lambda value, current=key: self._set(current, value)
+            )
+            form.addRow(label, spin)
+
         labels = {
             "background": "Fundo",
+            "panel": "Fundo do painel",
+            "panel_border": "Borda do painel das rodas",
             "border": "Borda",
+            "tyre_border": "Borda do pneu",
+            "accent": "Destaque",
+            "title": "Título",
             "text": "Texto",
             "muted": "Texto secundário",
             "tyre_cold": "Pneu frio",
@@ -880,7 +1058,7 @@ class TyresEditor(QDialog):
         }
 
         for key, label in labels.items():
-            button = QPushButton(
+            value = (
                 self.config
                 .setdefault(
                     "colors",
@@ -891,6 +1069,8 @@ class TyresEditor(QDialog):
                     TYRES_COLOR_DEFAULTS.get(key, "#FFFFFF"),
                 )
             )
+            button = QPushButton(value)
+            style_color_button(button, value)
             button.clicked.connect(
                 lambda checked=False, current=key:
                 self._choose_color(

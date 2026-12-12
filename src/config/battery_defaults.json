@@ -86,5 +86,7 @@
   "gauge_show_delta": false,
   "gauge_show_laps_remaining": false,
   "gauge_show_motor_temperature": false,
-  "gauge_show_virtual_energy": false
+  "gauge_show_virtual_energy": false,
+  "background_opacity": 0.94,
+  "panel_opacity": 0.94
 }

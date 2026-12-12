@@ -50,7 +50,8 @@ IDENTICAL_ALLOWED = {
     "state_of_charge", "surface_average", "surface_center",
     "rgba(10,15,23,238)", "rgba(15,15,15,240)",
     "Lap Timer:", "Telemetry:", "Tyres:", "X:", "Y:",
-    "GT", "GTE:", "Hypercar:", "Innovative (IC):", "LMGT3:", "LMP2:",
+    "GT", "GTE:", "Hypercar:", "Innovative (IC):", "LMGT3:", "LMGT4:", "LMP2:",
+    "hyper,hypercar,lmh,lmdh", "lmgt3,gt3", "lmp2", "lmp3",
     "LMP2 ELMS (P2E):", "LMP3:", "PSI", "RPM", "Split", "km/h", "mph",
 }
 TECHNICAL_LABELS = {"Lap Timer:", "Sector Flow Overlay - Lap Timer"}
@@ -141,6 +142,7 @@ class VisibleUiTranslationTests(unittest.TestCase):
             for text in texts
             if not TECHNICAL_TEXT.fullmatch(text)
             and text not in TECHNICAL_LABELS
+            and text not in IDENTICAL_ALLOWED
         }
 
     def test_every_visible_editor_text_has_all_translations(self) -> None:

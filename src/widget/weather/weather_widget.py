@@ -485,7 +485,8 @@ class WeatherWidget(QWidget):
                     "sample_interval_seconds",
                     2.0,
                 )
-            )
+            ),
+            int(self.config.get("history_samples", 180)),
         )
         self.icons.set_directory(
             str(

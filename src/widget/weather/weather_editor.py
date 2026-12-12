@@ -381,6 +381,25 @@ class WeatherEditor(QDialog):
             )
         )
 
+        history = QSpinBox()
+        history.setRange(10, 1800)
+        history.setSingleStep(10)
+        history.setValue(
+            int(
+                self.config.get(
+                    "history_samples",
+                    180,
+                )
+            )
+        )
+        history.valueChanged.connect(
+            lambda value:
+            self._set(
+                "history_samples",
+                value,
+            )
+        )
+
         form.addRow(
             "Quantidade de previsões:",
             count,
@@ -392,6 +411,10 @@ class WeatherEditor(QDialog):
         form.addRow(
             "Amostragem real:",
             sampling,
+        )
+        form.addRow(
+            "Pontos no histórico:",
+            history,
         )
 
         self.content_layout.addWidget(
@@ -512,6 +535,34 @@ class WeatherEditor(QDialog):
         form.addRow(
             "Tamanho base dos ícones:",
             icon_size,
+        )
+
+        # O layout unificado limita o espaco efetivo a 3 (blocos
+        # proximos, pedido da Joana); a faixa inclui o padrao de
+        # fabrica (4) para reabrir mostrando o valor salvo.
+        bar_gap = QDoubleSpinBox()
+        bar_gap.setRange(0.0, 10.0)
+        bar_gap.setSingleStep(0.5)
+        bar_gap.setDecimals(1)
+        bar_gap.setSuffix(" px")
+        bar_gap.setValue(
+            float(
+                self.config.get(
+                    "bar_gap",
+                    4,
+                )
+            )
+        )
+        bar_gap.valueChanged.connect(
+            lambda value:
+            self._set(
+                "bar_gap",
+                value,
+            )
+        )
+        form.addRow(
+            "Espaço entre blocos (efetivo até 3):",
+            bar_gap,
         )
 
         self.content_layout.addWidget(

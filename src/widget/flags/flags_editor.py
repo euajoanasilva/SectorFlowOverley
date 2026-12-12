@@ -469,6 +469,7 @@ class FlagsEditor(QDialog):
             "blue_light": "Cápsulas azuis",
             "green_bg": "Fundo verde",
             "green_fg": "Texto verde",
+            "edit_border": "Borda de edição",
         }
 
         for key, label in labels.items():
@@ -480,7 +481,7 @@ class FlagsEditor(QDialog):
                 )
                 .get(
                     key,
-                    FLAGS_COLOR_DEFAULTS.get(key, "#FFFFFF"),
+                    self._color_default(key),
                 )
             )
             button.clicked.connect(
@@ -500,6 +501,15 @@ class FlagsEditor(QDialog):
         )
         self.content_layout.addStretch()
 
+    @staticmethod
+    def _color_default(key: str) -> str:
+        # edit_border nao esta na tabela de fabrica das flags: sem
+        # a chave, o widget cai no destaque do tema (amarelo padrao
+        # dos demais widgets), nao em branco.
+        if key == "edit_border":
+            return "#FFD21F"
+        return FLAGS_COLOR_DEFAULTS.get(key, "#FFFFFF")
+
     def _choose_color(
         self,
         key: str,
@@ -512,7 +522,7 @@ class FlagsEditor(QDialog):
             )
             .get(
                 key,
-                FLAGS_COLOR_DEFAULTS.get(key, "#FFFFFF"),
+                self._color_default(key),
             )
         )
         selected = QColorDialog.getColor(

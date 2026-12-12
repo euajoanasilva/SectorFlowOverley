@@ -449,6 +449,35 @@ class MapEditor(QDialog):
             )
         )
 
+        loop_close = QDoubleSpinBox()
+        loop_close.setRange(
+            convert_length_m(10.0, length_unit),
+            convert_length_m(2000.0, length_unit),
+        )
+        loop_close.setSingleStep(
+            convert_length_m(10.0, length_unit)
+        )
+        loop_close.setDecimals(2 if length_unit == "in" else 1)
+        loop_close.setSuffix(" in" if length_unit == "in" else " m")
+        loop_close.setValue(
+            convert_length_m(
+                float(
+                    self.config.get(
+                        "loop_close_distance_m",
+                        500.0,
+                    )
+                ),
+                length_unit,
+            )
+        )
+        loop_close.valueChanged.connect(
+            lambda value:
+            self._set(
+                "loop_close_distance_m",
+                length_to_meters(value, length_unit),
+            )
+        )
+
         orientation = QSpinBox()
         orientation.setRange(
             0,
@@ -507,6 +536,10 @@ class MapEditor(QDialog):
         form.addRow(
             "Lateral máxima para mapear:",
             lateral,
+        )
+        form.addRow(
+            "Distância de fechamento do circuito:",
+            loop_close,
         )
         form.addRow(
             "Orientação:",
@@ -580,6 +613,42 @@ class MapEditor(QDialog):
                 20.0,
                 0.5,
                 5.0,
+                " px",
+            ),
+            (
+                "start_line_length",
+                "Comprimento da linha de chegada:",
+                0.0,
+                60.0,
+                1.0,
+                18.0,
+                " px",
+            ),
+            (
+                "start_line_width",
+                "Espessura da linha de chegada:",
+                0.0,
+                12.0,
+                0.5,
+                2.0,
+                " px",
+            ),
+            (
+                "sector_line_length",
+                "Comprimento das linhas de setor:",
+                0.0,
+                60.0,
+                1.0,
+                14.0,
+                " px",
+            ),
+            (
+                "sector_line_width",
+                "Espessura das linhas de setor:",
+                0.0,
+                12.0,
+                0.5,
+                2.0,
                 " px",
             ),
             (

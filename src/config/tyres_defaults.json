@@ -119,5 +119,13 @@
     "panel_border": "#FFFFFF",
     "accent": "#FFD21F",
     "title": "#FFFFFF"
-  }
+  },
+  "wet_cold_delta_c": 8,
+  "wet_hot_delta_c": 5,
+  "wet_critical_delta_c": 12,
+  "inter_cold_delta_c": 10,
+  "inter_hot_delta_c": 7,
+  "inter_critical_delta_c": 16,
+  "background_opacity": 0.94,
+  "panel_opacity": 0.94
 }

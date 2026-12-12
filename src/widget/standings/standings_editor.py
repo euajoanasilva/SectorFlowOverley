@@ -31,6 +31,7 @@ from src.widget.base.config_defaults import (
     config_bool,
     standings_default,
 )
+from src.widget.base.classes import CLASS_DEFINITIONS
 from src.widget.base.default_flag_controls import add_default_flag_rows
 from src.widget.base.editor_layout import (
     build_editor_tabs,
@@ -514,6 +515,62 @@ class StandingsEditor(QDialog):
         player_opacity.valueChanged.connect(
             lambda value: self._set("player_opacity", value / 100.0)
         )
+        panel_margin = QDoubleSpinBox()
+        panel_margin.setRange(0.0, 24.0)
+        panel_margin.setSingleStep(1.0)
+        panel_margin.setSuffix(" px")
+        panel_margin.setValue(float(self._value("panel_margin")))
+        panel_margin.valueChanged.connect(
+            lambda value: self._set("panel_margin", value)
+        )
+        penalty_gap = QDoubleSpinBox()
+        penalty_gap.setRange(0.0, 80.0)
+        penalty_gap.setSingleStep(1.0)
+        penalty_gap.setSuffix(" px")
+        penalty_gap.setValue(float(self._value("penalty_column_gap")))
+        penalty_gap.valueChanged.connect(
+            lambda value: self._set("penalty_column_gap", value)
+        )
+        # Pisos/tetos reais do desenho (standings_widget._scale_bounds):
+        # oferecer abaixo de 0,20 era prometer escala que nunca vale.
+        responsive_min = QDoubleSpinBox()
+        responsive_min.setRange(0.20, 1.00)
+        responsive_min.setSingleStep(0.01)
+        responsive_min.setValue(
+            float(self.config.get("responsive_min_scale", 0.22))
+        )
+        responsive_min.valueChanged.connect(
+            lambda value: self._set("responsive_min_scale", value)
+        )
+        responsive_max = QDoubleSpinBox()
+        responsive_max.setRange(1.00, 3.00)
+        responsive_max.setSingleStep(0.05)
+        responsive_max.setValue(
+            float(self.config.get("responsive_max_scale", 2.25))
+        )
+        responsive_max.valueChanged.connect(
+            lambda value: self._set("responsive_max_scale", value)
+        )
+        render_interval = QDoubleSpinBox()
+        render_interval.setRange(0.05, 2.00)
+        render_interval.setSingleStep(0.05)
+        render_interval.setSuffix(" s")
+        render_interval.setValue(
+            float(self.config.get("render_interval_seconds", 0.20))
+        )
+        render_interval.valueChanged.connect(
+            lambda value: self._set("render_interval_seconds", value)
+        )
+        data_hold = QDoubleSpinBox()
+        data_hold.setRange(0.0, 10.0)
+        data_hold.setSingleStep(0.5)
+        data_hold.setSuffix(" s")
+        data_hold.setValue(
+            float(self.config.get("standings_data_hold_seconds", 2.0))
+        )
+        data_hold.valueChanged.connect(
+            lambda value: self._set("standings_data_hold_seconds", value)
+        )
         logo_dir = QLineEdit(str(self._value("logo_directory")))
         logo_dir.editingFinished.connect(lambda: self._set("logo_directory", logo_dir.text().strip()))
         badge_dir = QLineEdit(
@@ -548,6 +605,12 @@ class StandingsEditor(QDialog):
         form.addRow("Opacidade do fundo do painel (borda mín. 35%):", panel_opacity)
         form.addRow("Opacidade das linhas e faixas (cabeçalho mín. 92%):", row_opacity)
         form.addRow("Opacidade da linha do piloto:", player_opacity)
+        form.addRow("Margem do fundo:", panel_margin)
+        form.addRow("Espaçamento da informação fora do bloco:", penalty_gap)
+        form.addRow("Escala mínima:", responsive_min)
+        form.addRow("Escala máxima:", responsive_max)
+        form.addRow("Intervalo de atualização da tela:", render_interval)
+        form.addRow("Manter dados sem atualização por:", data_hold)
         form.addRow("Pasta de logos:", logo_dir)
         form.addRow("Pasta de badges:", badge_dir)
         self.layout_content.addWidget(group)
@@ -629,8 +692,19 @@ class StandingsEditor(QDialog):
             "delta_gain": "DELTA — ganhando",
             "delta_loss": "DELTA — perdendo",
             "invalid_lap": "Volta inválida",
+            "brand_text": "Texto da marca",
+            "column_separator": "Separador das colunas",
+            "best_lap": "Melhor volta da sessão",
+            "last_lap": "Última volta",
+            "energy_high": "Energia alta",
+            "energy_mid": "Energia média",
             "energy_low": "Energia baixa",
+            "damage_low": "Dano baixo",
+            "damage_mid": "Dano médio",
             "damage_high": "Dano alto",
+            "badge_staff": "Badge da equipe",
+            "badge_creator": "Badge de criador",
+            "badge_warning": "Badge de aviso",
             "edit_border": "Borda de edição",
         }
         if self.IS_RELATIVE:
@@ -641,6 +715,9 @@ class StandingsEditor(QDialog):
                 "delta_gain",
                 "delta_loss",
                 "personal_best",
+                # Relative força BEST/LAST desligados: sem leitor aqui.
+                "best_lap",
+                "last_lap",
             ):
                 labels.pop(dead, None)
             labels["relative_lapping_name"] = (
@@ -660,7 +737,95 @@ class StandingsEditor(QDialog):
             self.color_buttons[key] = button
             form.addRow(label + ":", button)
         self.layout_content.addWidget(group)
+        self._build_badge_palette()
+        self._build_class_colors()
         self.layout_content.addStretch()
+
+    def _build_badge_palette(self) -> None:
+        """Cores dos badges comuns (colors.badge_palette, lista).
+
+        Badge de equipe/criador/aviso tem cor própria acima; os demais
+        caem nesta paleta pela assinatura do nome do badge.
+        """
+        group = QGroupBox("Cores dos badges comuns")
+        form = QFormLayout(group)
+        colors = self.config.setdefault("colors", {})
+        palette = colors.get("badge_palette")
+        if not isinstance(palette, list) or not palette:
+            palette = list(STANDINGS_COLOR_DEFAULTS["badge_palette"])
+            colors["badge_palette"] = palette
+        self.badge_palette_buttons: list[QPushButton] = []
+        for index, value in enumerate(palette):
+            button = QPushButton(str(value))
+            self._style_color_button(button, str(value))
+            button.clicked.connect(
+                lambda checked=False, current=index:
+                self._choose_badge_palette_color(current)
+            )
+            self.badge_palette_buttons.append(button)
+            form.addRow(f"Badge — cor {index + 1}:", button)
+        self.layout_content.addWidget(group)
+
+    def _choose_badge_palette_color(self, index: int) -> None:
+        colors = self.config.setdefault("colors", {})
+        palette = colors.get("badge_palette")
+        if not isinstance(palette, list) or not palette:
+            palette = list(STANDINGS_COLOR_DEFAULTS["badge_palette"])
+            colors["badge_palette"] = palette
+        current = QColor(str(palette[index]))
+        selected = QColorDialog.getColor(current, self)
+        if not selected.isValid():
+            return
+        value = selected.name(QColor.NameFormat.HexRgb)
+        palette[index] = value
+        button = self.badge_palette_buttons[index]
+        button.setText(value)
+        self._style_color_button(button, value)
+        self._emit()
+
+    def _build_class_colors(self) -> None:
+        """Cor de cada categoria (class_colors), como no editor do mapa.
+
+        Vale na célula de posição (e no cabeçalho da categoria do
+        Standings); a chave antiga INV continua valendo para o IC
+        enquanto o IC não for personalizado aqui.
+        """
+        group = QGroupBox("Cores das categorias")
+        form = QFormLayout(group)
+        class_labels = {
+            "IC": "Innovative (IC)",
+            "P2E": "LMP2 ELMS (P2E)",
+            "HYPERCAR": "Hypercar",
+        }
+        class_colors = self.config.setdefault("class_colors", {})
+        self.class_color_buttons: dict[str, QPushButton] = {}
+        for key, display_name, _keywords, default_color in CLASS_DEFINITIONS:
+            value = str(
+                class_colors.get(key)
+                or (class_colors.get("INV") if key == "IC" else None)
+                or default_color
+            )
+            button = QPushButton(value)
+            self._style_color_button(button, value)
+            button.clicked.connect(
+                lambda checked=False, current=key:
+                self._choose_class_color(current)
+            )
+            self.class_color_buttons[key] = button
+            form.addRow(class_labels.get(key, display_name) + ":", button)
+        self.layout_content.addWidget(group)
+
+    def _choose_class_color(self, key: str) -> None:
+        class_colors = self.config.setdefault("class_colors", {})
+        button = self.class_color_buttons[key]
+        selected = QColorDialog.getColor(QColor(button.text()), self)
+        if not selected.isValid():
+            return
+        value = selected.name(QColor.NameFormat.HexRgb)
+        class_colors[key] = value
+        button.setText(value)
+        self._style_color_button(button, value)
+        self._emit()
 
     def _choose_color(self, key: str) -> None:
         current = QColor(str(self.config.setdefault("colors", {}).get(key, STANDINGS_COLOR_DEFAULTS.get(key, "#FFFFFF"))))

@@ -706,6 +706,40 @@ class DeltaEditor(QDialog):
         header_form.addRow("Tamanho dos rótulos:", header_label_size)
         header_form.addRow("Tamanho dos valores:", header_value_size)
         header_form.addRow("Bloco em destaque:", highlight)
+        # Pisos reais do renderer: filete >= 1 px, raio >= 3 px.
+        header_accent_height = QDoubleSpinBox()
+        header_accent_height.setRange(1.0, 10.0)
+        header_accent_height.setSingleStep(0.5)
+        header_accent_height.setSuffix(" px")
+        header_accent_height.setValue(
+            float(self.config.get("header_accent_height", 2.0))
+        )
+        header_accent_height.valueChanged.connect(
+            lambda value: self._set_root("header_accent_height", value)
+        )
+        header_cell_gap = QDoubleSpinBox()
+        header_cell_gap.setRange(0.0, 20.0)
+        header_cell_gap.setSingleStep(1.0)
+        header_cell_gap.setSuffix(" px")
+        header_cell_gap.setValue(
+            float(self.config.get("header_cell_gap", 3.0))
+        )
+        header_cell_gap.valueChanged.connect(
+            lambda value: self._set_root("header_cell_gap", value)
+        )
+        header_radius = QDoubleSpinBox()
+        header_radius.setRange(3.0, 24.0)
+        header_radius.setSingleStep(1.0)
+        header_radius.setSuffix(" px")
+        header_radius.setValue(
+            float(self.config.get("header_radius", 6.0))
+        )
+        header_radius.valueChanged.connect(
+            lambda value: self._set_root("header_radius", value)
+        )
+        header_form.addRow("Altura do filete de destaque:", header_accent_height)
+        header_form.addRow("Espaçamento entre blocos:", header_cell_gap)
+        header_form.addRow("Arredondamento do cabeçalho:", header_radius)
 
         header_labels = self.config.setdefault("header_labels", {})
         for key, default_label in (
@@ -838,12 +872,45 @@ class DeltaEditor(QDialog):
             "Fundo agrupado:",
             background_enabled,
         )
+        # Raio do painel agrupado e da moldura de edição (piso de
+        # 4 px no renderer); vale também fora do modo agrupado.
+        border_radius = QDoubleSpinBox()
+        border_radius.setRange(4.0, 40.0)
+        border_radius.setSingleStep(1.0)
+        border_radius.setSuffix(" px")
+        border_radius.setValue(
+            float(
+                self.config.get(
+                    "border_radius",
+                    DELTA_DEFAULTS["border_radius"],
+                )
+            )
+        )
+        border_radius.valueChanged.connect(
+            lambda value: self._set_root("border_radius", value)
+        )
+        form.addRow("Arredondamento das bordas:", border_radius)
+
+        # Interruptor geral dos fundos por seção: desligado, nenhum
+        # fundo de seção desenha (os grupos abaixo ficam sem efeito).
+        section_backgrounds = QCheckBox()
+        section_backgrounds.setChecked(
+            config_bool(self.config.get("section_backgrounds", True), True)
+        )
+        section_backgrounds.toggled.connect(
+            lambda value: self._set_root("section_backgrounds", value)
+        )
+        form.addRow("Fundos das seções:", section_backgrounds)
 
 
         for key, label in (
             ("text", "Texto"),
             ("muted", "Texto secundário"),
             ("background", "Fundo geral"),
+            ("panel", "Fundo dos painéis"),
+            ("header_background", "Fundo do cabeçalho"),
+            ("header_cell_background", "Fundo dos blocos do cabeçalho"),
+            ("header_separator", "Divisor do cabeçalho"),
 
             ("header_accent", "Destaque e filete do cabeçalho"),
             ("header_label", "Texto pequeno dos rótulos"),
@@ -862,6 +929,7 @@ class DeltaEditor(QDialog):
             ("sector_session_best", "Melhor setor de todos"),
             ("sector_neutral", "Setor sem valor"),
             ("border", "Borda"),
+            ("edit_border", "Borda de edição"),
         ):
             # Sem a chave, mostra a cor efetiva: a de fábrica — e no
             # destaque do cabeçalho, o accent do tema atual.
@@ -875,6 +943,15 @@ class DeltaEditor(QDialog):
                 .setdefault("colors", {})
                 .get(key, fallback)
             )
+            if key in ("panel", "header_background", "header_cell_background"):
+                # Alimenta o fundo da seção enquanto ele segue o tema
+                # (valor de fábrica); fundo de seção personalizado
+                # abaixo tem prioridade sobre esta cor.
+                button.setToolTip(
+                    "Vale enquanto o fundo da seção não for "
+                    "personalizado abaixo."
+                )
+            style_color_button(button, button.text())
             button.clicked.connect(
                 lambda checked=False, color_key=key:
                 self._choose_color(color_key)

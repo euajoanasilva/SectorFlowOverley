@@ -46,11 +46,17 @@ class WeatherTrendPredictor:
     def update_config(
         self,
         sample_interval_seconds: float,
+        max_samples: int | None = None,
     ) -> None:
         self.sample_interval_seconds = max(
             0.25,
             float(sample_interval_seconds),
         )
+        if max_samples is not None:
+            limit = max(10, int(max_samples))
+            if limit != self.samples.maxlen:
+                # Aplica ao vivo preservando as amostras recentes.
+                self.samples = deque(self.samples, maxlen=limit)
 
     def reset(self) -> None:
         self.samples.clear()

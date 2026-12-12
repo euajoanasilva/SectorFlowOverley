@@ -416,7 +416,15 @@
         "panel_border": "#26303A",
         "accent": "#8B4DFF",
         "title": "#F4F6F8"
-      }
+      },
+      "wet_cold_delta_c": 8,
+      "wet_hot_delta_c": 5,
+      "wet_critical_delta_c": 12,
+      "inter_cold_delta_c": 10,
+      "inter_hot_delta_c": 7,
+      "inter_critical_delta_c": 16,
+      "background_opacity": 0.94,
+      "panel_opacity": 0.94
     },
     "battery": {
       "enabled": false,
@@ -505,7 +513,9 @@
       "gauge_show_delta": false,
       "gauge_show_laps_remaining": false,
       "gauge_show_motor_temperature": false,
-      "gauge_show_virtual_energy": false
+      "gauge_show_virtual_energy": false,
+      "background_opacity": 0.94,
+      "panel_opacity": 0.94
     },
     "map": {
       "enabled": false,
@@ -1703,7 +1713,15 @@
         "panel_border": "#26303A",
         "accent": "#8B4DFF",
         "title": "#F4F6F8"
-      }
+      },
+      "wet_cold_delta_c": 8,
+      "wet_hot_delta_c": 5,
+      "wet_critical_delta_c": 12,
+      "inter_cold_delta_c": 10,
+      "inter_hot_delta_c": 7,
+      "inter_critical_delta_c": 16,
+      "background_opacity": 0.94,
+      "panel_opacity": 0.94
     },
     "battery": {
       "enabled": false,
@@ -1785,7 +1803,9 @@
         "accent": "#8B4DFF",
         "title": "#F4F6F8",
         "gauge_empty": "#12171D"
-      }
+      },
+      "background_opacity": 0.94,
+      "panel_opacity": 0.94
     },
     "map": {
       "enabled": false,

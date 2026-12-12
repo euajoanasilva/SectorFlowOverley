@@ -133,6 +133,8 @@ class BatteryEditor(QDialog):
         source.currentIndexChanged.connect(
             lambda: self._set("charge_source", source.currentData()))
         form.addRow("Fonte da carga:", source)
+        self._toggle(form, "allow_virtual_energy_fallback",
+                     "Usar Virtual Energy se faltar a carga:", False)
         temp_unit = QComboBox()
         for label, code in (("Celsius", "C"), ("Kelvin", "K"), ("Fahrenheit", "F")):
             temp_unit.addItem(label, code)
@@ -279,6 +281,16 @@ class BatteryEditor(QDialog):
                 label,
                 spin,
             )
+
+        minimum_samples = QSpinBox()
+        minimum_samples.setRange(2, 200)
+        minimum_samples.setValue(
+            int(self.config.get("minimum_lap_samples", 8))
+        )
+        minimum_samples.valueChanged.connect(
+            lambda value: self._set("minimum_lap_samples", value)
+        )
+        form.addRow("Amostras mínimas por volta:", minimum_samples)
 
         ignore_pit = QCheckBox()
         ignore_pit.setChecked(
@@ -492,6 +504,19 @@ class BatteryEditor(QDialog):
         opacity.setValue(float(self.config.get("opacity", 1.0)))
         opacity.valueChanged.connect(lambda v: self._set("opacity", v))
         form.addRow("Opacidade:", opacity)
+        # Piso de 0.88 = legible_panel_opacity do widget; sem a chave
+        # salva vale o mesmo 0.94 que o widget usa ao ler.
+        for key, label in (
+                ("background_opacity", "Opacidade do fundo:"),
+                ("panel_opacity", "Opacidade do fundo do painel:")):
+            spin = QDoubleSpinBox()
+            spin.setRange(0.88, 1.00)
+            spin.setSingleStep(0.01)
+            spin.setDecimals(2)
+            spin.setValue(float(self.config.get(key, 0.94)))
+            spin.valueChanged.connect(
+                lambda v, current=key: self._set(current, v))
+            form.addRow(label, spin)
         for key, label, lo, hi, default in (
                 ("gauge_border_width", "Espessura do contorno:", 1, 8, 3),
                 ("gauge_corner_radius", "Arredondamento dos cantos:", 0, 30, 10)):
