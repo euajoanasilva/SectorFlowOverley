@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QPushButton,
     QScrollArea,
@@ -78,12 +79,13 @@ class TyresEditor(QDialog):
         root = QVBoxLayout(self)
         build_editor_tabs(root, self, (
             ("Geral", (self._build_data, self._build_units,)),
-            ("Temperaturas", (self._build_lmp3_temperature, self._build_lmp2_temperature, self._build_gte_temperature, self._build_gt3_temperature, self._build_hyper_temperature,)),
-            ("Alertas", (self._build_thresholds, self._build_temperature_stale,)),
-            # Aba própria e visível: cada texto tem fonte e tamanho
-            # próprios (pneu e freio separados), sem controle antigo
+            # Aba própria, logo após Geral para ser achada: cada
+            # texto tem fonte e tamanho próprios (temperatura do
+            # pneu e desgaste separados), sem controle antigo
             # integrado de fonte base/desgaste confundindo.
             ("Fontes", (self._build_fonts,)),
+            ("Temperaturas", (self._build_lmp3_temperature, self._build_lmp2_temperature, self._build_gte_temperature, self._build_gt3_temperature, self._build_hyper_temperature,)),
+            ("Alertas", (self._build_thresholds, self._build_temperature_stale,)),
             ("Layout e aparência", (self._build_responsive, self._build_appearance,)),
         ))
 
@@ -1094,9 +1096,16 @@ class TyresEditor(QDialog):
         # controle nasce no valor derivado da configuração antiga,
         # então abrir o editor não muda o visual.
         group = QGroupBox(
-            "Fontes separadas"
+            "Fontes e tamanhos separados"
         )
         form = QFormLayout(group)
+        hint = QLabel(
+            "Em cada linha: fonte à esquerda e tamanho em px à "
+            "direita. Temperatura do pneu e desgaste ajustam "
+            "separados."
+        )
+        hint.setWordWrap(True)
+        form.addRow(hint)
         labels = {
             "tyre_temp": "Temperatura do pneu:",
             "brake_temp": "Temperatura do freio:",

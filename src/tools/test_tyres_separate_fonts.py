@@ -27,13 +27,18 @@ from src.widget.tyres.tyres_widget import (
     tyres_brake_temperature_models,
     tyres_font_name,
     tyres_font_sizes,
+    tyres_tyre_design_width,
+    tyres_tyre_temperature_models,
     _tyres_measured_width,
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 LABELS = (
-    "Fontes separadas",
+    "Fontes e tamanhos separados",
+    "Em cada linha: fonte à esquerda e tamanho em px à "
+    "direita. Temperatura do pneu e desgaste ajustam "
+    "separados.",
     "Temperatura do pneu:",
     "Temperatura do freio:",
     "Desgaste (porcentagem):",
@@ -95,6 +100,27 @@ class SeparateFontSizeTests(unittest.TestCase):
             30,
         )
 
+    def test_wear_control_does_not_move_tyre_temperature(self) -> None:
+        # Regressão do print da Joana: "Fonte do desgaste" 0,850
+        # mudava a temperatura do pneu e não o desgaste, porque a
+        # temperatura derivava do tamanho do desgaste. Com os
+        # controles próprios, cada um mexe só no seu elemento,
+        # inclusive partindo da configuração antiga com escala.
+        legacy = {"font_size": 35, "wear_font_scale": 0.850}
+        before = tyres_font_sizes(legacy, 1.0)
+        wear_changed = tyres_font_sizes(
+            {**legacy, "wear_font_size": 30}, 1.0
+        )
+        self.assertEqual(wear_changed["wear"], 30)
+        self.assertEqual(
+            wear_changed["tyre_temp"], before["tyre_temp"]
+        )
+        tyre_changed = tyres_font_sizes(
+            {**legacy, "tyre_temp_font_size": 30}, 1.0
+        )
+        self.assertEqual(tyre_changed["tyre_temp"], 30)
+        self.assertEqual(tyre_changed["wear"], before["wear"])
+
     def test_font_family_fallback_and_own(self) -> None:
         config = {"font_name": "Arial", "brake_temp_font_name": "Verdana"}
         self.assertEqual(tyres_font_name(config, "brake_temp"), "Verdana")
@@ -141,12 +167,45 @@ class SeparateFontSizeTests(unittest.TestCase):
                 )
                 self.assertLessEqual(need, inner, (unit, model))
 
+    def test_tyre_box_widens_with_tyre_and_wear_font(self) -> None:
+        # Regressão: largura fixa espremia a fonte de volta e
+        # aumentar temperatura do pneu/desgaste no editor não
+        # mudava nada na tela.
+        for unit in ("C", "K", "F"):
+            small = tyres_tyre_design_width(
+                {"temperature_unit": unit}
+            )
+            for key in ("tyre_temp_font_size", "wear_font_size"):
+                config = {"temperature_unit": unit, key: 34}
+                big = tyres_tyre_design_width(config)
+                self.assertGreater(big, small, (unit, key))
+                element = key.removesuffix("_font_size")
+                models = (
+                    tyres_tyre_temperature_models(config)
+                    if element == "tyre_temp" else ("100%",)
+                )
+                for model in models:
+                    need = _tyres_measured_width(
+                        tyres_font_name(config, element),
+                        34, model, 900,
+                    )
+                    self.assertLessEqual(need + 10.0, big, (unit, key))
+
     def test_editor_has_separate_controls(self) -> None:
         source = (
             PROJECT_ROOT / "src/widget/tyres/tyres_editor.py"
         ).read_text(encoding="utf-8")
         for label in LABELS:
+            if label.startswith("Em cada linha"):
+                # Dica montada por concatenação no editor.
+                self.assertIn("Em cada linha: fonte à esquerda", source)
+                continue
             self.assertIn(label, source)
+        # Aba Fontes logo após Geral, para ser achada.
+        self.assertLess(
+            source.index('("Fontes",'),
+            source.index('("Temperaturas",'),
+        )
         self.assertIn('f"{current}_font_name"', source)
         self.assertIn('f"{current}_font_size"', source)
         # O controle único antigo saiu do editor.

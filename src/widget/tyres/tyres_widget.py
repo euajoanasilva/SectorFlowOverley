@@ -239,6 +239,53 @@ def tyres_brake_design_width(config: dict[str, Any]) -> float:
     return max(1.0, configured, need + 10.0)
 
 
+def tyres_tyre_temperature_models(
+    config: dict[str, Any],
+) -> tuple[str, str]:
+    """Textos-modelo mais largos da temperatura do pneu na unidade.
+
+    Três dígitos com decimal (``888.8°``/``888.8K``/``888.8°F``) e
+    negativo de dois dígitos cobrem qualquer leitura real do pneu
+    sem o modelo irreal ``-888.8°``, que espremia a fonte de volta
+    ao mesmo tamanho mesmo aumentando no editor.
+    """
+    unit = normalize_temperature_unit(config.get("temperature_unit", "C"))
+    suffix = {"C": "°", "K": "K", "F": "°F"}[unit]
+    return (f"888.8{suffix}", f"-88.8{suffix}")
+
+
+def tyres_tyre_design_width(config: dict[str, Any]) -> float:
+    """Largura de desenho (escala 1) do cartão do pneu.
+
+    Nunca menor que a configurada, e grande o bastante para a
+    temperatura do pneu e o desgaste medidos na fonte/tamanho
+    próprios de cada um. Sem isso a largura fixa encolhia a fonte
+    de volta no ajuste e aumentar o tamanho no editor não mudava
+    nada na tela (relato da Joana: sem opção de editar o tamanho
+    da fonte dos pneus com desgaste).
+    """
+    try:
+        configured = float(config.get("tyre_base_width", 70) or 70)
+    except (TypeError, ValueError):
+        configured = 70.0
+    sizes = tyres_font_sizes(config, 1.0)
+    need = max(
+        _tyres_measured_width(
+            tyres_font_name(config, "tyre_temp"),
+            sizes["tyre_temp"], model, 900)
+        for model in tyres_tyre_temperature_models(config)
+    )
+    need = max(
+        need,
+        _tyres_measured_width(
+            tyres_font_name(config, "wear"),
+            sizes["wear"], "100%", 900),
+    )
+    # Respiro interno do cartão (2px de cada lado na escala 1) +
+    # folga para arredondamento em escalas pequenas.
+    return max(36.0, configured, need + 10.0)
+
+
 def tyres_main_frame_style(
     config: dict[str, Any],
     background: str,
@@ -595,15 +642,7 @@ class WheelGroup(QWidget):
         s = self.scale
         tyre_width = max(
             1,
-            round(
-                float(
-                    config.get(
-                        "tyre_base_width",
-                        70,
-                    )
-                )
-                * s
-            ),
+            round(tyres_tyre_design_width(config) * s),
         )
         tyre_height = max(
             1,
@@ -1345,13 +1384,11 @@ class TyresWidget(QWidget):
                 * internal,
             ),
         )
-        tyre_base_width = max(
-            36.0,
-            float(self.config.get("tyre_base_width", 70)),
-        )
-        # A caixa do freio pode alargar pelo texto medido (fonte,
-        # unidade, sinal/dígitos); a escala do painel inteiro tem
-        # de contar essa largura real, senão o conjunto estoura.
+        # Os cartões do pneu e do freio podem alargar pelo texto
+        # medido (fonte, tamanho, unidade, sinal/dígitos); a escala
+        # do painel inteiro tem de contar essa largura real, senão
+        # o conjunto estoura ou a fonte maior é espremida de volta.
+        tyre_base_width = tyres_tyre_design_width(self.config)
         brake_base_width = tyres_brake_design_width(self.config)
         panel_margin_base = max(
             0.0,
@@ -1498,8 +1535,8 @@ class TyresWidget(QWidget):
             element: tyres_font_name(self.config, element)
             for element in TYRES_FONT_ELEMENTS
         }
-        tyre_width = max(1.0, float(
-            self.config.get("tyre_base_width", 70) or 70) * scale)
+        tyre_width = max(
+            1.0, tyres_tyre_design_width(self.config) * scale)
         unit = normalize_temperature_unit(
             self.config.get("temperature_unit", "C"))
         suffix = {"C": "°", "K": "K", "F": "°F"}[unit]
@@ -1514,7 +1551,9 @@ class TyresWidget(QWidget):
         )
         models: dict[str, tuple[tuple[str, ...], float, int]] = {
             "wear": (("100%",), tyre_width, 900),
-            "tyre_temp": ((f"-888.8{suffix}",), tyre_width, 900),
+            "tyre_temp": (
+                tyres_tyre_temperature_models(self.config),
+                tyre_width, 900),
             "surface": (
                 (f"L 888{suffix}  C 888{suffix}  R 888{suffix}",),
                 tyre_width, 700),
