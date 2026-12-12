@@ -144,7 +144,13 @@ class StandingsColumnsHeaderTests(unittest.TestCase):
                 "Liberation Sans",
             ) if name in families
         ]
-        cls.families = preferred[:3] or families[:3]
+        # Offscreen no Windows nao lista fontes do sistema
+        # (families() vazio): usar nomes reais como fallback, a
+        # metrica cai na fonte substituta do Qt e o layout continua
+        # sendo medido pelo texto, sem IndexError.
+        cls.families = preferred[:3] or families[:3] or [
+            "Segoe UI", "Arial", "DejaVu Sans",
+        ]
         cls.widget = StandingsWidget("standings", _factory())
 
     def _apply(self, overrides: dict, family: str, sizes: tuple) -> None:
