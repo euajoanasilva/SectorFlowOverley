@@ -64,6 +64,7 @@ from src.widget.base.text_fit import (
     common_fit_factor,
     measure_text_height,
     measure_text_width,
+    resize_width_from_delta,
 )
 
 
@@ -855,6 +856,7 @@ class TyresWidget(QWidget):
         self._drag_offset = QPoint()
         self._resize_start_global = QPoint()
         self._resize_start_width = 0
+        self._resize_start_height = 0
         self._responsive_scale = 1.0
         self._metrics_pending = False
         self._metrics_gate = StructuralGate()
@@ -1656,6 +1658,9 @@ class TyresWidget(QWidget):
             self._resize_start_width = (
                 self.width()
             )
+            self._resize_start_height = (
+                self.height()
+            )
             self.setCursor(
                 Qt.CursorShape.SizeFDiagCursor
             )
@@ -1684,11 +1689,16 @@ class TyresWidget(QWidget):
                 event.globalPosition().toPoint()
                 - self._resize_start_global
             )
+            # Altura segue o conteudo: arrastar na vertical tambem
+            # escala o widget inteiro, sem deformar.
             self.resize(
                 max(
                     self.minimumWidth(),
-                    self._resize_start_width
-                    + delta.x(),
+                    round(resize_width_from_delta(
+                        self._resize_start_width,
+                        self._resize_start_height,
+                        delta.x(), delta.y(),
+                    )),
                 ),
                 self.height(),
             )

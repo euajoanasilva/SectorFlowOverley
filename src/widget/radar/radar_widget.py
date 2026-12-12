@@ -14,6 +14,10 @@ from src.widget.base.style import (
 )
 from src.widget.base.classes import canonical_class
 from src.widget.base.config_defaults import config_bool
+from src.widget.base.text_fit import (
+    proportional_content_rect,
+    proportional_resize_size,
+)
 
 
 class RadarWidget(QWidget):
@@ -156,8 +160,11 @@ class RadarWidget(QWidget):
 
     def apply_normalized_geometry(self, screen) -> None:
         pos, size = self.config.get("position", {}), self.config.get("size", {})
-        w = max(self.minimumWidth(), int(screen.width() * float(size.get("width", .12))))
-        h = max(self.minimumHeight(), int(screen.height() * float(size.get("height", .21))))
+        # Radar e circular: largura salva manda e o tamanho deriva
+        # quadrado, sem painel esticado num eixo so.
+        side = screen.width() * float(size.get("width", .12))
+        side = max(110.0, min(side, screen.width(), screen.height()))
+        w = h = int(side)
         from src.widget.base.text_fit import clamp_geometry
         x, y, w, h = clamp_geometry(
             screen.x()+int(screen.width()*float(pos.get("x", .72))),
@@ -177,7 +184,9 @@ class RadarWidget(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         colors = self.config.get("colors", {})
         tokens = resolve_tokens(self.config)
-        area = QRectF(2, 2, self.width()-4, self.height()-4)
+        _cx, _cy, _cw, _ch, _s = proportional_content_rect(
+            self.width(), self.height(), 240.0, 240.0)
+        area = QRectF(_cx + 2, _cy + 2, _cw - 4, _ch - 4)
         if config_bool(self.config.get("show_background", False), False):
             # Moldura padrao da base, com piso de opacidade: fundo ligado
             # nao lava sobre asfalto claro. Desligado continua desligado
@@ -342,9 +351,9 @@ class RadarWidget(QWidget):
         if self.edit_mode:
             p.setClipping(False)
             p.setPen(QPen(QColor(colors.get("edit_border", tokens.accent)), 2, Qt.PenStyle.DashLine))
-            p.setBrush(Qt.BrushStyle.NoBrush); p.drawRect(self.rect().adjusted(1,1,-2,-2))
-            handle = max(10, int(min(self.width(), self.height())*.08))
-            p.fillRect(QRectF(self.width()-handle, self.height()-handle, handle, handle), QColor(colors.get("edit_border", tokens.accent)))
+            p.setBrush(Qt.BrushStyle.NoBrush); p.drawRect(area.adjusted(-1,-1,1,1))
+            handle = max(10, int(min(area.width(), area.height())*.08))
+            p.fillRect(QRectF(area.right()-handle, area.bottom()-handle, handle, handle), QColor(colors.get("edit_border", tokens.accent)))
 
     def _draw_overlap_indicator(
         self, p: QPainter, area: QRectF, nearest_left: float, nearest_right: float,
@@ -447,7 +456,16 @@ class RadarWidget(QWidget):
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._resizing:
             delta = event.globalPosition().toPoint()-self._resize_start_global
-            self.resize(max(self.minimumWidth(), self._resize_start_size.width()+delta.x()), max(self.minimumHeight(), self._resize_start_size.height()+delta.y())); self.update()
+            screen = self.screen().geometry() if self.screen() else None
+            width, height = proportional_resize_size(
+                self._resize_start_size.width(),
+                self._resize_start_size.height(),
+                delta.x(), delta.y(), 240.0, 240.0,
+                minimum_scale=110.0/240.0,
+                maximum_width=screen.width() if screen else 0,
+                maximum_height=screen.height() if screen else 0,
+            )
+            self.resize(width, height); self.update()
         elif self._dragging:
             self.move(event.globalPosition().toPoint()-self._drag_offset)
 

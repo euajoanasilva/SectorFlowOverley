@@ -19,6 +19,7 @@ from .delta_animation import (
     sector_visible_until,
 )
 from src.widget.base.config_defaults import DELTA_DEFAULTS, delta_element_enabled
+from src.widget.base.text_fit import resize_width_from_delta
 from src.widget.flags.flags_logic import FlagsLogic
 from .delta_logo_manager import DeltaLogoManager
 from .delta_models import DeltaViewData, FastestLapData, session_flag_state
@@ -871,13 +872,13 @@ class DeltaWidget(QWidget):
                 event.globalPosition().toPoint()
                 - self._resize_start_global
             )
-            start_w = self._resize_start_size.width()
-            start_h = max(1, self._resize_start_size.height())
-            width_from_x = start_w + delta.x()
-            width_from_y = start_w + delta.y() * (start_w / start_h)
             width = max(
                 self.minimumWidth(),
-                round(width_from_x if abs(delta.x()) >= abs(delta.y()) else width_from_y),
+                round(resize_width_from_delta(
+                    self._resize_start_size.width(),
+                    self._resize_start_size.height(),
+                    delta.x(), delta.y(),
+                )),
             )
 
             if config_bool(self.config.get("auto_fit_content", True), True):

@@ -62,7 +62,11 @@ from src.ui.performance import (
     structural_signature,
 )
 from src.widget.base.config_defaults import config_bool
-from src.widget.base.text_fit import clamp_geometry, measure_text_width
+from src.widget.base.text_fit import (
+    clamp_geometry,
+    measure_text_width,
+    resize_width_from_delta,
+)
 from src.widget.base.units import format_temperature_c
 
 
@@ -662,6 +666,7 @@ class BatteryWidget(QWidget):
         self._drag_offset = QPoint()
         self._resize_start_global = QPoint()
         self._resize_start_width = 0
+        self._resize_start_height = 0
         self._responsive_scale = 1.0
         self._metrics_pending = False
         self._metrics_gate = StructuralGate()
@@ -1727,6 +1732,9 @@ class BatteryWidget(QWidget):
             self._resize_start_width = (
                 self.width()
             )
+            self._resize_start_height = (
+                self.height()
+            )
             self.setCursor(
                 Qt.CursorShape.SizeFDiagCursor
             )
@@ -1755,11 +1763,16 @@ class BatteryWidget(QWidget):
                 event.globalPosition().toPoint()
                 - self._resize_start_global
             )
+            # Altura segue o conteudo: arrastar na vertical tambem
+            # escala o widget inteiro, sem deformar.
             self.resize(
                 max(
                     self.minimumWidth(),
-                    self._resize_start_width
-                    + delta.x(),
+                    round(resize_width_from_delta(
+                        self._resize_start_width,
+                        self._resize_start_height,
+                        delta.x(), delta.y(),
+                    )),
                 ),
                 self.height(),
             )

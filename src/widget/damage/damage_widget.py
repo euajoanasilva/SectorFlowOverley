@@ -16,7 +16,12 @@ from src.widget.base.style import (
     resolve_tokens,
 )
 from src.widget.base.config_defaults import config_bool
-from src.widget.base.text_fit import clamp_geometry, fitted_font
+from src.widget.base.text_fit import (
+    clamp_geometry,
+    fitted_font,
+    proportional_content_rect,
+    proportional_resize_size,
+)
 
 
 class DamageWidget(QWidget):
@@ -40,7 +45,9 @@ class DamageWidget(QWidget):
         self.setWindowTitle("Sector Flow Drive - Damage")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setMouseTracking(True)
-        self.setMinimumSize(80, 110)
+        # Desenho de referencia: o carro nao deforma ao esticar um
+        # eixo so (antes largura/altura independentes achatavam ele).
+        self.setMinimumSize(77, 110)
         self.update_config(config)
 
     def update_telemetry(self, player: Any) -> None:
@@ -54,8 +61,12 @@ class DamageWidget(QWidget):
 
     def apply_normalized_geometry(self, screen) -> None:
         pos, size = self.config.get("position", {}), self.config.get("size", {})
-        w = max(self.minimumWidth(), screen.width() * float(size.get("width", .07)))
-        h = max(self.minimumHeight(), screen.height() * float(size.get("height", .18)))
+        # Largura salva manda na escala; altura deriva da proporcao
+        # do desenho, entao geometria salva esticada nao deforma.
+        scale = screen.width() * float(size.get("width", .07)) / 140.0
+        scale = max(0.55, min(scale, screen.width() / 140.0,
+                              screen.height() / 200.0))
+        w, h = 140.0 * scale, 200.0 * scale
         self.setGeometry(*clamp_geometry(
             screen.x() + screen.width() * float(pos.get("x", .88)),
             screen.y() + screen.height() * float(pos.get("y", .58)), w, h,
@@ -76,17 +87,19 @@ class DamageWidget(QWidget):
         tokens = resolve_tokens(self.config)
         # Moldura/painel da base com piso de opacidade: as pecas coloridas
         # e o texto nao lavam sobre o fundo claro do jogo.
+        cx, cy, cw, ch, _scale = proportional_content_rect(
+            self.width(), self.height(), 140.0, 200.0)
         draw_panel(
             p,
-            QRectF(1, 1, self.width() - 2, self.height() - 2),
+            QRectF(cx + 1, cy + 1, cw - 2, ch - 2),
             tokens,
             fill=opaque_enough(
                 str(c.get("background", tokens.background))
             ).name(QColor.NameFormat.HexArgb),
         )
 
-        margin = max(6.0, min(self.width(), self.height()) * .07)
-        area = QRectF(margin, margin, self.width()-2*margin, self.height()-2*margin)
+        margin = max(6.0, min(cw, ch) * .07)
+        area = QRectF(cx+margin, cy+margin, cw-2*margin, ch-2*margin)
         # O TinyPedal mostra o carro como uma grade 3x3: frente e traseira
         # completas, laterais no meio e o centro vazado. Reserva-se o rodapé
         # para a leitura de integridade.
@@ -206,9 +219,9 @@ class DamageWidget(QWidget):
         if self.edit_mode:
             p.setPen(QPen(QColor(c.get("edit_border", tokens.accent)), 2, Qt.PenStyle.DashLine))
             p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), tokens.border_radius, tokens.border_radius)
-            handle = max(10, int(min(self.width(), self.height())*.09))
-            p.fillRect(QRectF(self.width()-handle, self.height()-handle, handle, handle), QColor(c.get("edit_border", tokens.accent)))
+            p.drawRoundedRect(QRectF(cx, cy, cw, ch).adjusted(1, 1, -1, -1), tokens.border_radius, tokens.border_radius)
+            handle = max(10, int(min(cw, ch)*.09))
+            p.fillRect(QRectF(cx+cw-handle, cy+ch-handle, handle, handle), QColor(c.get("edit_border", tokens.accent)))
 
     def _damage_color(self, severity: int) -> QColor:
         c = self.config.get("colors", {})
@@ -242,7 +255,16 @@ class DamageWidget(QWidget):
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self._resizing:
             delta = event.globalPosition().toPoint() - self._resize_start_global
-            self.resize(max(self.minimumWidth(), self._resize_start_size.width()+delta.x()), max(self.minimumHeight(), self._resize_start_size.height()+delta.y()))
+            screen = self.screen().geometry() if self.screen() else None
+            width, height = proportional_resize_size(
+                self._resize_start_size.width(),
+                self._resize_start_size.height(),
+                delta.x(), delta.y(), 140.0, 200.0,
+                minimum_scale=0.55,
+                maximum_width=screen.width() if screen else 0,
+                maximum_height=screen.height() if screen else 0,
+            )
+            self.resize(width, height)
             self.update()
         elif self._dragging:
             self.move(event.globalPosition().toPoint() - self._drag_offset)

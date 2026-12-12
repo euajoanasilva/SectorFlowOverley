@@ -14,11 +14,12 @@ from src.laps.archive import LapArchiveStore, local_owner_key
 from .driver_panel_renderer import DriverPanelRenderer, DriverPanelViewData
 from .graph_logic import HighlightDebouncer, history_plan
 from src.widget.base.config_defaults import config_bool
+from src.widget.base.text_fit import proportional_resize_size
 
 
 class DriverPanelWidget(QWidget):
-    MINIMUM_WIDTH = 180
-    MINIMUM_HEIGHT = 70
+    MINIMUM_WIDTH = 192
+    MINIMUM_HEIGHT = 78
 
     geometry_changed = Signal(str, float, float, float, float)
     selected = Signal(str)
@@ -148,7 +149,6 @@ class DriverPanelWidget(QWidget):
         scale = float(self.config.get("scale", 1.0))
 
         width_ratio = float(size.get("width", 0.72)) * scale
-        height_ratio = float(size.get("height", 0.30)) * scale
 
         x = int(
             screen_geometry.left()
@@ -160,14 +160,16 @@ class DriverPanelWidget(QWidget):
             + screen_geometry.height()
             * float(position.get("y", 0.66))
         )
-        width = max(
-            self.minimumWidth(),
-            int(screen_geometry.width() * width_ratio),
+        # Largura salva manda na escala; altura deriva da proporcao
+        # 1600x650 do desenho (geometria esticada nao deforma).
+        design_scale = screen_geometry.width() * width_ratio / 1600.0
+        design_scale = max(
+            0.12,
+            min(design_scale, screen_geometry.width() / 1600.0,
+                screen_geometry.height() / 650.0),
         )
-        height = max(
-            self.minimumHeight(),
-            int(screen_geometry.height() * height_ratio),
-        )
+        width = round(1600.0 * design_scale)
+        height = round(650.0 * design_scale)
 
         from src.widget.base.text_fit import clamp_geometry
         x, y, width, height = clamp_geometry(
@@ -568,13 +570,14 @@ class DriverPanelWidget(QWidget):
                 - self._resize_start_global
             )
 
-            width = max(
-                self.minimumWidth(),
-                self._resize_start_size.width() + delta.x(),
-            )
-            height = max(
-                self.minimumHeight(),
-                self._resize_start_size.height() + delta.y(),
+            screen = self.screen().geometry() if self.screen() else None
+            width, height = proportional_resize_size(
+                self._resize_start_size.width(),
+                self._resize_start_size.height(),
+                delta.x(), delta.y(), 1600.0, 650.0,
+                minimum_scale=0.12,
+                maximum_width=screen.width() if screen else 0,
+                maximum_height=screen.height() if screen else 0,
             )
 
             self.resize(width, height)

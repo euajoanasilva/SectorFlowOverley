@@ -187,6 +187,27 @@ def proportional_resize_size(
     return max(1, round(dw * scale)), max(1, round(dh * scale))
 
 
+def resize_width_from_delta(
+    start_width: float,
+    start_height: float,
+    delta_x: float,
+    delta_y: float,
+) -> float:
+    """Largura ao arrastar widgets cuja altura segue o conteudo.
+
+    O eixo que mais muda a escala (relativo ao tamanho inicial) manda:
+    esticar so na vertical tambem cresce o widget inteiro, sem o salto
+    de multiplicar pixels verticais pela razao largura/altura quando o
+    arraste e predominantemente horizontal (e vice-versa).
+    """
+    sw = max(1.0, _finite(start_width, 1.0))
+    sh = max(1.0, _finite(start_height, 1.0))
+    move_x = _finite(delta_x) / sw
+    move_y = _finite(delta_y) / sh
+    move = move_x if abs(move_x) >= abs(move_y) else move_y
+    return sw * (1.0 + move)
+
+
 def row_height_for(
     available_height: float,
     row_count: int,

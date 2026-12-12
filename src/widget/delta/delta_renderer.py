@@ -147,10 +147,9 @@ class DeltaRenderer:
             self._sector_layout_config(config, data.sector_visible),
             fastest_count,
         )
-        scale = max(
-            0.35,
-            min(2.5, bounds.width() / 1200.0),
-        )
+        # Escala do layout: com altura apertada ela ja encolheu para
+        # caber; fonte acompanha as secoes, sem corte embaixo.
+        scale = layout.scale
         radius = max(
             4.0,
             float(config.get("border_radius", 12)) * scale,
