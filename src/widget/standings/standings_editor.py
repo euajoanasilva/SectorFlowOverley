@@ -31,7 +31,12 @@ from src.widget.base.config_defaults import (
     config_bool,
     standings_default,
 )
-from src.widget.base.editor_layout import build_editor_tabs
+from src.widget.base.default_flag_controls import add_default_flag_rows
+from src.widget.base.editor_layout import (
+    build_editor_tabs,
+    fit_window_to_screen,
+    prepare_font_combo,
+)
 from src.widget.base.style import (
     BADGE_RADIUS,
     CONTROL_MIN_HEIGHT,
@@ -79,7 +84,7 @@ class StandingsEditor(QDialog):
         self.config = deepcopy(config)
         self.color_buttons: dict[str, QPushButton] = {}
         self.setWindowTitle("Editar Standings Hybrid")
-        self.resize(650, 820)
+        fit_window_to_screen(self, 650, 820)
         root = QVBoxLayout(self)
         root.setContentsMargins(
             int(SPACING_MD), int(SPACING_MD), int(SPACING_MD), int(SPACING_MD)
@@ -211,6 +216,8 @@ class StandingsEditor(QDialog):
             check.setChecked(self._checked(key, default))
             check.toggled.connect(lambda value, current=key: self._set(current, value))
             form.addRow(label, check)
+
+        add_default_flag_rows(form, self.config, self._set, self)
 
         name_format = QComboBox()
         name_format.addItem("Nome completo (Romario Santos)", "full")
@@ -389,7 +396,7 @@ class StandingsEditor(QDialog):
         form.addRow("Fundo geral do widget:", background_enabled)
         font = QComboBox()
         font.addItems(QFontDatabase.families())
-        font.setCurrentText(str(self._value("font_name")))
+        prepare_font_combo(font, self._value("font_name"))
         font.currentTextChanged.connect(lambda value: self._set("font_name", value))
         size = QSpinBox()
         size.setRange(12, 42)
@@ -538,8 +545,8 @@ class StandingsEditor(QDialog):
         )
         form.addRow("Ajustar fundo ao conteúdo:", auto_fit)
         form.addRow("Opacidade geral do widget:", opacity)
-        form.addRow("Opacidade do fundo do painel:", panel_opacity)
-        form.addRow("Opacidade das linhas e faixas:", row_opacity)
+        form.addRow("Opacidade do fundo do painel (borda mín. 35%):", panel_opacity)
+        form.addRow("Opacidade das linhas e faixas (cabeçalho mín. 92%):", row_opacity)
         form.addRow("Opacidade da linha do piloto:", player_opacity)
         form.addRow("Pasta de logos:", logo_dir)
         form.addRow("Pasta de badges:", badge_dir)

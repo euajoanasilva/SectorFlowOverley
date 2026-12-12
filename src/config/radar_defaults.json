@@ -41,5 +41,6 @@
     "edit_border": "#FFD21F",
     "blue": "#1E88E5"
   },
-  "use_class_colors": true
+  "use_class_colors": true,
+  "length_unit": "m"
 }

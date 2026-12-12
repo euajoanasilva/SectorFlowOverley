@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from src.ui.animated_toggle import AnimatedToggle as QCheckBox
+from src.widget.base.editor_layout import fit_window_to_screen
 from src.i18n import tr
 from src.widget.base.style import apply_editor_style, style_color_button
 from src.widget.base.config_defaults import DRIVER_PANEL_COLOR_DEFAULTS, config_bool
@@ -44,8 +45,8 @@ class DriverPanelEditor(QDialog):
         super().__init__(parent)
 
         self.setWindowTitle("Editar Telemetry — Personalização completa")
-        self.resize(920, 780)
         self.setMinimumSize(760, 620)
+        fit_window_to_screen(self, 920, 780)
         self.config = deepcopy(config)
         self._color_buttons: dict[str, QPushButton] = {}
 
@@ -576,7 +577,7 @@ class DriverPanelEditor(QDialog):
         )
 
         background_opacity = QDoubleSpinBox()
-        background_opacity.setRange(0.00, 1.00)
+        background_opacity.setRange(0.88, 1.00)
         background_opacity.setSingleStep(0.05)
         background_opacity.setValue(
             float(
@@ -607,7 +608,7 @@ class DriverPanelEditor(QDialog):
         form.addRow("Escala dos textos:", font_scale)
         form.addRow("Opacidade:", opacity)
         form.addRow(
-            "Opacidade do fundo:",
+            "Opacidade do fundo (mín. 88%):",
             background_opacity,
         )
 

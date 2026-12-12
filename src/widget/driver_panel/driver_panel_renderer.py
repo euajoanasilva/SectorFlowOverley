@@ -18,12 +18,15 @@ from .graph_logic import (
 )
 from src.widget.base.style import (
     apply_tabular_numbers,
+    resolve_tokens,
     contrast_ratio,
     draw_text_legible,
     legible_panel_opacity,
     opaque_enough,
 )
 from src.widget.base.config_defaults import config_bool
+from src.widget.base.text_fit import measure_text_height, measure_text_width
+from src.widget.base.units import convert_speed_kmh
 
 
 @dataclass(slots=True)
@@ -254,7 +257,7 @@ class DriverPanelRenderer:
             )
 
         if edit_mode:
-            edit_pen = QPen(QColor(color_cfg.get("edit_border", "#8B5CF6")), max(1.5, 2.5 * scale))
+            edit_pen = QPen(QColor(color_cfg.get("edit_border", resolve_tokens(config).accent)), max(1.5, 2.5 * scale))
             edit_pen.setStyle(Qt.PenStyle.DashLine)
             painter.setPen(edit_pen)
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -290,14 +293,26 @@ class DriverPanelRenderer:
 
         # Apenas o número exibido recebe +25%; barra e luzes usam o RPM real.
         value = format_rpm_readout(data.rpm)
-        font = self._font(config, max(8.0, header_height * 0.34), True)
-        metrics = QFontMetricsF(font)
+        rpm_font_scale = max(0.35, min(3.0, float(config.get("rpm_font_scale", 1.1))))
+        # Caixa medida na fonte FINAL desenhada (escala do editor x
+        # multiplicador): medir numa fonte menor fazia a caixa
+        # nascer estreita e o numero ser encolhido/cortado, e a
+        # altura da fonte a 250% vazava pelo topo da faixa.
+        final_size = (
+            header_height * 0.34 * rpm_font_scale
+            * RPM_READOUT_FONT_MULTIPLIER
+        )
+        font = self._font(config, final_size, True)
         max_value_width = bounds.width() * 0.25
         value_width = min(
             max_value_width,
-            max(72.0 * scale, metrics.horizontalAdvance(value) + 16.0 * scale),
+            max(72.0 * scale, measure_text_width(font, value) + 16.0 * scale),
         )
-        value_height = max(12.0 * scale, header_height * 0.60)
+        value_height = min(
+            header_height,
+            max(12.0 * scale, header_height * 0.60,
+                measure_text_height(font)),
+        )
         value_rect = QRectF(
             bounds.left() + 10.0 * scale,
             panel_top - value_height,
@@ -309,11 +324,8 @@ class DriverPanelRenderer:
         painter.setPen(QPen(value_border, max(0.8, 1.0 * scale)))
         painter.setBrush(value_bg)
         painter.drawRect(value_rect)
-        rpm_font_scale = max(0.35, min(3.0, float(config.get("rpm_font_scale", 1.1))))
         painter.setFont(self._fit(
-            config, value_rect, value,
-            header_height * 0.34 * rpm_font_scale * RPM_READOUT_FONT_MULTIPLIER,
-            7.0, True,
+            config, value_rect, value, final_size, 1.0, True,
         ))
         painter.setPen(text)
         draw_text_legible(painter, value_rect, Qt.AlignmentFlag.AlignCenter, value)
@@ -327,8 +339,12 @@ class DriverPanelRenderer:
         )
         light_gap = max(2.0 * scale, 4.0 * scale)
         light_width = max(1.0, (requested_group_width - 2.0 * light_gap) / 3.0)
-        light_height = scaled_rpm_indicator_height(
-            max(8.0 * scale, header_height * 0.58) * lights_scale
+        # Luzes limitadas a faixa do cabecalho (250% cortava o topo).
+        light_height = min(
+            header_height,
+            scaled_rpm_indicator_height(
+                max(8.0 * scale, header_height * 0.58) * lights_scale
+            ),
         )
         actual_group_width = light_width * 3.0 + light_gap * 2.0
         group_left = bounds.center().x() - actual_group_width / 2.0
@@ -379,8 +395,11 @@ class DriverPanelRenderer:
         # Doze blocos espelhados: seis estágios, dois blocos por estágio,
         # avançando das extremidades verdes para os blocos azuis centrais.
         bar_height_scale = max(0.5, min(1.5, float(config.get("rpm_bar_height_scale", 1.0))))
-        bar_height = scaled_rpm_indicator_height(
-            max(5.0 * scale, rect.height() * 0.46 * bar_height_scale)
+        bar_height = min(
+            rect.height(),
+            scaled_rpm_indicator_height(
+                max(5.0 * scale, rect.height() * 0.46 * bar_height_scale)
+            ),
         )
         bar = QRectF(
             rect.left() + 2.0 * scale,
@@ -495,11 +514,13 @@ class DriverPanelRenderer:
         painter.drawLine(QPointF(plot.left(), plot.top()), QPointF(plot.right(), plot.top()))
 
         if config_bool(config.get("graph_show_scale_labels", False), False):
-            painter.setFont(self._font(config, max(6.5, 8.0 * scale), False))
             painter.setPen(muted)
             for percent in (100, 75, 50, 25, 0):
                 y = plot.bottom() - plot.height() * percent / 100.0
                 label_rect = QRectF(rect.left(), y - 5 * scale, 25 * scale, 10 * scale)
+                painter.setFont(self._fit(
+                    config, label_rect, f"{percent}",
+                    max(6.5, 8.0 * scale), 1.0, False))
                 draw_text_legible(painter,
                     label_rect,
                     Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
@@ -562,9 +583,13 @@ class DriverPanelRenderer:
             painter.restore()
 
         if series.get("throttle_reference") or series.get("brake_reference"):
-            legend_rect = QRectF(graph.right() - 88 * scale, graph.top() + 2 * scale,
-                                 84 * scale, 12 * scale)
-            painter.setFont(self._font(config, max(6.5, 7.0 * scale), False))
+            legend_width = min(graph.width(), 84 * scale)
+            legend_rect = QRectF(graph.right() - legend_width - 4 * scale,
+                                 graph.top() + 2 * scale,
+                                 legend_width, 12 * scale)
+            painter.setFont(self._fit(
+                config, legend_rect, tr("PB tracejada"),
+                max(6.5, 7.0 * scale), 1.0, False))
             painter.setPen(muted)
             draw_text_legible(painter, legend_rect, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                              tr("PB tracejada"))
@@ -731,7 +756,9 @@ class DriverPanelRenderer:
                     x - 3.0 * scale, rect.bottom() - label_height,
                     bar_width + 6.0 * scale, label_height,
                 )
-                painter.setFont(self._font(config, max(6.5, 8.0 * scale), True))
+                painter.setFont(self._fit(
+                    config, label_rect, tr(_short_label),
+                    max(6.5, 8.0 * scale), 1.0, True))
                 painter.setPen(muted)
                 draw_text_legible(painter, label_rect, Qt.AlignmentFlag.AlignCenter, tr(_short_label))
 
@@ -766,7 +793,7 @@ class DriverPanelRenderer:
             draw_text_legible(painter, gear_rect, Qt.AlignmentFlag.AlignCenter, gear)
 
             unit = str(config.get("speed_unit", "km/h"))
-            speed_value = data.speed_kmh * 0.621371 if unit == "mph" else data.speed_kmh
+            speed_value = convert_speed_kmh(data.speed_kmh, unit)
             speed_text = f"{speed_value:.0f}"
             speed_scale = max(0.35, min(3.0, float(config.get("speed_font_scale", 1.0))))
             speed_preferred = min(inner.height() * 0.58, speed_rect.width() * 0.45) * speed_scale
@@ -787,7 +814,7 @@ class DriverPanelRenderer:
             draw_text_legible(painter, gear_rect, Qt.AlignmentFlag.AlignCenter, gear)
 
             unit = str(config.get("speed_unit", "km/h"))
-            speed_value = data.speed_kmh * 0.621371 if unit == "mph" else data.speed_kmh
+            speed_value = convert_speed_kmh(data.speed_kmh, unit)
             speed_text = f"{speed_value:.0f}"
             speed_scale = max(0.35, min(3.0, float(config.get("speed_font_scale", 1.0))))
             speed_preferred = min(speed_rect.height() * 0.78, speed_rect.width() * 0.40) * speed_scale
@@ -807,9 +834,15 @@ class DriverPanelRenderer:
         elements = config.get("elements", {})
         center = QPointF(rect.center().x(), rect.center().y())
         wheel_scale = max(0.35, min(2.0, float(config.get("steering_size_scale", 1.0))))
-        radius = max(
-            7.0 * scale,
-            min(rect.width() * 0.39, rect.height() * 0.43) * wheel_scale,
+        # Limitado a secao: a 200% o aro invadia marcha/pedais.
+        # Reserva para a bolinha do marcador e a espessura do aro.
+        marker_scale_cap = max(
+            0.35, min(2.5, float(config.get("steering_marker_scale", 1.0))))
+        section_radius = min(rect.width(), rect.height()) / 2.0
+        radius = min(
+            max(7.0 * scale,
+                min(rect.width() * 0.39, rect.height() * 0.43) * wheel_scale),
+            max(1.0, section_radius / (1.0 + 0.10 * marker_scale_cap)),
         )
         angle = data.steering * float(config.get("steering_visual_degrees", 180))
         color_cfg = config.get("colors", {})
@@ -909,7 +942,7 @@ class DriverPanelRenderer:
         draw_speed_inside = speed_position == "inside" or not gear_visible
         if config_bool(elements.get("speed", True), True) and draw_speed_inside:
             unit = str(config.get("speed_unit", "km/h"))
-            speed_value = data.speed_kmh * 0.621371 if unit == "mph" else data.speed_kmh
+            speed_value = convert_speed_kmh(data.speed_kmh, unit)
             speed_text = f"{speed_value:.0f}"
             speed_scale = max(0.35, min(3.0, float(config.get("speed_font_scale", 1.0))))
             speed_rect = QRectF(
@@ -929,7 +962,7 @@ class DriverPanelRenderer:
         family = str(font_config.get("family", "Segoe UI"))
         font_scale = max(0.65, min(1.8, float(font_config.get("scale", 1.0))))
         font = QFont(family)
-        font.setPixelSize(max(7, int(pixels * font_scale)))
+        font.setPixelSize(max(1, int(pixels * font_scale)))
         font.setBold(bold)
         # RPM/marcha/velocidade/pedais estáveis, sem tremer de largura.
         return apply_tabular_numbers(font)
@@ -938,13 +971,18 @@ class DriverPanelRenderer:
         self, config: dict[str, Any], rect: QRectF, value: str,
         preferred: float, minimum: float, bold: bool = False,
     ) -> QFont:
-        size = max(minimum, preferred)
-        while size > minimum:
+        # Sem piso que transborda e conferindo altura tambem:
+        # fonte a 250-300% cortava pelo topo da secao.
+        size = max(1.0, preferred)
+        while size > 1.0:
             font = self._font(config, size, bold)
-            if QFontMetricsF(font).horizontalAdvance(value) <= rect.width() * 0.88:
+            if (
+                measure_text_width(font, value) <= rect.width() * 0.98
+                and measure_text_height(font) <= rect.height() * 0.98
+            ):
                 return font
             size -= 1
-        return self._font(config, minimum, bold)
+        return self._font(config, 1.0, bold)
 
     @staticmethod
     def _format_gear(gear: int) -> str:

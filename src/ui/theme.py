@@ -426,8 +426,93 @@ def apply_theme_to_widgets(
             explicit=explicit,
         )
         themed[widget_id] = applied
-        new_baselines[widget_id] = deepcopy(applied)
+        new_baselines[widget_id] = _baseline_without_preserved(
+            config,
+            applied,
+            baseline if isinstance(baseline, Mapping) else None,
+            set(overrides or ()),
+            explicit=explicit,
+        )
     return themed, new_baselines
+
+
+def _baseline_without_preserved(
+    before: Mapping[str, Any],
+    applied: Mapping[str, Any],
+    baseline: Mapping[str, Any] | None,
+    overrides: set[str],
+    *,
+    explicit: bool,
+) -> dict[str, Any]:
+    """Nova linha de base sem as chaves preservadas.
+
+    Guardar o resultado aplicado inteiro fazia a personalizacao
+    sobreviver a um unico preset: na aplicacao seguinte o valor
+    manual era igual a linha de base e era recolorido. Chave
+    preservada (manual, diferente da base antiga, ou em
+    ``user_overrides``) mantem na nova base o valor antigo -- ou
+    ``None``, que nunca iguala o valor atual -- entao continua
+    preservada em quantos presets/temas conservadores vierem.
+    Aplicacao explicita recolore tudo: a base e o resultado.
+    """
+    result = deepcopy(dict(applied))
+    if explicit:
+        return result
+
+    def preserved(path: str, current: Any, baseline_value: Any,
+                  has_baseline: bool) -> bool:
+        if path in overrides:
+            return True
+        return has_baseline and not _same_value(current, baseline_value)
+
+    colors = before.get("colors")
+    result_colors = result.get("colors")
+    baseline_colors = (
+        baseline.get("colors") if isinstance(baseline, Mapping) else None
+    )
+    if isinstance(colors, Mapping) and isinstance(result_colors, dict):
+        for key in COLOR_KEY_TOKENS:
+            if key not in colors:
+                continue
+            has = isinstance(baseline_colors, Mapping) and key in baseline_colors
+            if preserved(
+                f"colors.{key}", colors[key],
+                baseline_colors.get(key) if has else None, has,
+            ):
+                result_colors[key] = (
+                    deepcopy(baseline_colors[key]) if has else None
+                )
+    for key in _FONT_KEYS + ("border_radius",):
+        if key not in before:
+            continue
+        has = isinstance(baseline, Mapping) and key in baseline
+        if preserved(
+            key, before[key], baseline.get(key) if has else None, has
+        ):
+            result[key] = deepcopy(baseline[key]) if has else None
+    for container_key in ("font", "header_font"):
+        container = before.get(container_key)
+        result_container = result.get(container_key)
+        if not isinstance(container, Mapping) or not isinstance(
+            result_container, dict
+        ) or "family" not in container:
+            continue
+        baseline_container = (
+            baseline.get(container_key)
+            if isinstance(baseline, Mapping) else None
+        )
+        has = (
+            isinstance(baseline_container, Mapping)
+            and "family" in baseline_container
+        )
+        if preserved(
+            f"{container_key}.family", container["family"],
+            baseline_container.get("family") if has else None, has,
+        ):
+            result_container["family"] = (
+                deepcopy(baseline_container["family"]) if has else None
+            )
+    return result
 
 
 # ---------------------------------------------------------------------------

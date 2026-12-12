@@ -67,11 +67,13 @@ class TyresLayoutUnitTests(unittest.TestCase):
         previous = round(20 * 0.78)
         self.assertEqual(current, 19)
         self.assertGreater(current, previous)
-        self.assertEqual(
+        # Acompanha a escala responsiva (antes ignorava: fonte fixa
+        # ao redimensionar cortava em painel estreito).
+        self.assertLess(
             tyres_wear_font_size(config, 20, 0.55),
             current,
         )
-        self.assertEqual(
+        self.assertGreater(
             tyres_wear_font_size(config, 20, 2.2),
             current,
         )

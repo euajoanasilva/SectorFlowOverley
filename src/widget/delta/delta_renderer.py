@@ -33,6 +33,7 @@ from .delta_models import (
     DeltaViewData,
     FastestLapData,
     announcement_kind,
+    fastest_strip_font_factor,
     fastest_strip_segments,
     fastest_text_color,
     session_flag_color,
@@ -54,6 +55,7 @@ from src.widget.base.style import (
     resolve_tokens,
 )
 from src.widget.standings.standings_assets import CountryFlagStore, flag_emoji
+from src.widget.base.text_fit import header_layout, measure_text_width
 
 
 class DeltaRenderer:
@@ -99,7 +101,22 @@ class DeltaRenderer:
             True,
         )
 
+        # Bandeira padrao do anuncio segue a config do Delta
+        # (padrao do programa / imagem propria / globinho).
+        self.flag_store.update_config({
+            "use_flag_images": True,
+            "flag_cache_directory": "data/flags",
+            "flag_provider_url": CountryFlagStore.DEFAULT_URL,
+            "default_flag_mode": config.get("default_flag_mode", ""),
+            "default_flag_image": config.get("default_flag_image", ""),
+        })
         colors = config.get("colors", {})
+        if not isinstance(colors, dict):
+            colors = {}
+        # Fundo/borda de fabrica das secoes (cabecalho, barra,
+        # historico) seguem o tema; personalizacao e preservada.
+        config = self._themed_header_config(
+            config, colors, resolve_tokens(config))
         background = QColor(colors.get("background", DELTA_COLOR_DEFAULTS["background"]))
         border = QColor(colors.get("border", DELTA_COLOR_DEFAULTS["border"]))
         # Fundo ligado nunca fica transparente demais sobre o jogo claro.
@@ -337,9 +354,6 @@ class DeltaRenderer:
         if not isinstance(labels, dict):
             labels = {}
         tokens = resolve_tokens(config)
-        # Fundo/borda das secoes do cabecalho seguem o tema (valor de
-        # fabrica nao vence mais o tema; personalizacao e preservada).
-        config = self._themed_header_config(config, colors, tokens)
 
         label_color = QColor(colors.get("header_label", tokens.muted))
         value_color = QColor(colors.get("header_value", tokens.text))
@@ -377,12 +391,12 @@ class DeltaRenderer:
         if self._enabled(elements, "air_temp"):
             items.append((
                 "air_temp", label_for("air_temp", "AIR"),
-                format_temperature_c(data.air_temp_c), value_color,
+                format_temperature_c(data.air_temp_c, config.get("temperature_unit", "C")), value_color,
             ))
         if self._enabled(elements, "track_temp"):
             items.append((
                 "track_temp", label_for("track_temp", "TRACK"),
-                format_temperature_c(data.track_temp_c), value_color,
+                format_temperature_c(data.track_temp_c, config.get("temperature_unit", "C")), value_color,
             ))
         if self._enabled(elements, "session_time"):
             items.append((
@@ -452,18 +466,33 @@ class DeltaRenderer:
             6.0,
         )
 
-        weight_by_key = {
-            "air_temp": 0.72,
-            "track_temp": 0.78,
-            "session_time": 1.30,
-            "session_type": 1.25,
-            "day_time": 0.95,
-            "track_state": 1.00,
-            "split": 0.92,
-            "penalties": 1.00,
-        }
-        weights = [weight_by_key.get(item[0], 1.0) for item in items]
-        weight_total = sum(weights) or 1.0
+        # Reparticao pela necessidade medida no texto/fonte reais
+        # (familia, tamanho e negrito escolhidos), nao por pesos
+        # fixos: fonte diferente quebrava o cabecalho cortando
+        # rotulos/valores. Se a soma nao couber, o fator comum
+        # encolhe rotulo e valor de todos os blocos pelo mesmo tanto.
+        label_base, value_base = header_font_sizes(config)
+        label_size = label_base * scale
+        value_size = value_base * scale
+        needs = []
+        for key, label, value, _color in items:
+            item_value_size = (
+                session_type_font_size(value_size)
+                if key == "session_type" else value_size
+            )
+            need = measure_text_width(
+                self._font(header_font_config, item_value_size, True),
+                value,
+            )
+            if label:
+                need = max(need, measure_text_width(
+                    self._font(header_font_config, label_size, True),
+                    label.upper(),
+                ))
+            needs.append(need + 6.0 * scale)
+        cell_widths, header_factor = header_layout(needs, rect.width())
+        label_size = max(1.0, label_size * header_factor)
+        value_size = max(1.0, value_size * header_factor)
         highlight_item = str(
             config.get("header_highlight_item", "session_type") or "session_type"
         )
@@ -479,15 +508,11 @@ class DeltaRenderer:
             0.0, float(config.get("header_cell_gap", 3.0) or 0.0)
         ) * scale
 
-        # Valores maiores que os rótulos, tudo em negrito (_font).
-        label_base, value_base = header_font_sizes(config)
-        label_size = max(7.0, label_base * scale)
-        value_size = max(7.0, value_base * scale)
         vertical_padding = max(1.0, 3.0 * scale)
 
         x = rect.left()
         for index, (key, label, value, status_color) in enumerate(items):
-            width = rect.width() * weights[index] / weight_total
+            width = cell_widths[index]
             if index == len(items) - 1:
                 width = rect.right() - x
             cell = QRectF(x, rect.top(), width, rect.height())
@@ -558,7 +583,7 @@ class DeltaRenderer:
                 )
                 painter.setFont(self._fit_font(
                     header_font_config, value_rect, value,
-                    item_value_size, 7, True,
+                    item_value_size, 1, True,
                 ))
                 painter.setPen(cell_text if highlighted else status_color)
                 draw_text_legible(
@@ -586,7 +611,7 @@ class DeltaRenderer:
 
             painter.setFont(self._fit_font(
                 header_font_config, label_rect, label.upper(),
-                label_size, 7, True,
+                label_size, 1, True,
             ))
             painter.setPen(cell_text if highlighted else label_color)
             draw_text_legible(
@@ -599,7 +624,7 @@ class DeltaRenderer:
 
             painter.setFont(self._fit_font(
                 header_font_config, value_rect, value,
-                value_size, 7, True,
+                value_size, 1, True,
             ))
             painter.setPen(cell_text if highlighted else status_color)
             draw_text_legible(
@@ -731,7 +756,7 @@ class DeltaRenderer:
             value = "--.---"
             painter.setFont(
                 self._fit_font(
-                    config, number, value, number.height() * 0.63, 12, True,
+                    config, number, value, number.height() * 0.63, 1, True,
                 )
             )
             painter.setPen(muted)
@@ -1016,20 +1041,36 @@ class DeltaRenderer:
         )
 
         # Fonte unica dos tres textos, no tamanho normal que o nome
-        # e o tempo ja usavam.
-        common_font = self._font(config, inner.height() * 0.52, True)
+        # e o tempo ja usavam. Ultimo degrau: se marca + bandeira +
+        # posicao + tempo estourarem (nome ja abreviado), a fonte
+        # comum encolhe pelo mesmo fator para os tres textos.
+        common_size = inner.height() * 0.52
+        common_font = self._font(config, common_size, True)
         metrics = QFontMetricsF(common_font)
         show_logo = config_bool(
             config.get("show_manufacturer_logo", True), True
         )
+        logo_width = inner.height() * 1.35 if show_logo else 0.0
+        flag_width = inner.height() * 0.72
+        factor = fastest_strip_font_factor(
+            inner.width(), gap, logo_width,
+            measure_text_width(common_font, driver_name),
+            measure_text_width(common_font, position) if position else 0.0,
+            flag_width,
+            measure_text_width(common_font, lap_text),
+        )
+        if factor < 1.0:
+            common_size = max(1.0, common_size * factor)
+            common_font = self._font(config, common_size, True)
+            metrics = QFontMetricsF(common_font)
         segments = fastest_strip_segments(
             inner.width(),
             gap,
-            inner.height() * 1.35 if show_logo else 0.0,
-            metrics.horizontalAdvance(driver_name),
-            metrics.horizontalAdvance(position) if position else 0.0,
-            inner.height() * 0.72,
-            metrics.horizontalAdvance(lap_text),
+            logo_width,
+            measure_text_width(common_font, driver_name),
+            measure_text_width(common_font, position) if position else 0.0,
+            flag_width,
+            measure_text_width(common_font, lap_text),
         )
 
         def segment_rect(key: str) -> QRectF:
@@ -1060,7 +1101,7 @@ class DeltaRenderer:
                 painter.setFont(
                     self._fit_font(
                         config, logo_rect, initials,
-                        logo_rect.height() * 0.42, 8, True,
+                        logo_rect.height() * 0.42, 1, True,
                     )
                 )
                 painter.setPen(on_strip)
@@ -1117,6 +1158,8 @@ class DeltaRenderer:
             fastest.country_code,
             max(1, round(flag_rect.width())),
             max(1, round(flag_rect.height())),
+            # Globinho na cor das letras da faixa (tema/fonte).
+            text_color=on_strip,
         )
         if flag is not None:
             painter.save()
@@ -1139,7 +1182,7 @@ class DeltaRenderer:
                 painter.setFont(
                     self._fit_font(
                         config, flag_rect, emoji,
-                        flag_rect.height() * 0.8, 8, False,
+                        flag_rect.height() * 0.8, 1, False,
                     )
                 )
                 painter.setPen(on_strip)
@@ -1215,7 +1258,7 @@ class DeltaRenderer:
         else:
             label = sector.label
 
-        font = self._fit_font(config, box, label, box.height() * 0.52, 8, True)
+        font = self._fit_font(config, box, label, box.height() * 0.52, 1, True)
         font.setWeight(QFont.Weight.Black)
         painter.setFont(font)
         painter.setPen(color)
@@ -1280,7 +1323,7 @@ class DeltaRenderer:
             )
         )
         font.setPixelSize(
-            max(7, int(pixel_size))
+            max(1, int(pixel_size))
         )
         # Todas as fontes do Delta usam peso em negrito, inclusive
         # textos auxiliares e fallbacks que antes solicitavam fonte normal.
@@ -1309,10 +1352,10 @@ class DeltaRenderer:
             metrics = QFontMetricsF(font)
 
             if (
-                metrics.horizontalAdvance(value)
-                <= rect.width() * 0.92
+                measure_text_width(font, value)
+                <= rect.width() * 0.98
                 and metrics.height()
-                <= rect.height() * 0.90
+                <= rect.height() * 0.98
             ):
                 return font
 

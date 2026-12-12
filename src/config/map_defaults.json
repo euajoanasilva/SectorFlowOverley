@@ -123,5 +123,6 @@
     "IC": "",
     "P2E": ""
   },
-  "map_fps": 60
+  "map_fps": 60,
+  "length_unit": "m"
 }

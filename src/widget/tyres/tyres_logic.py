@@ -21,6 +21,7 @@ from .tyres_models import (
     TyresViewData,
 )
 from src.widget.base.config_defaults import config_bool
+from src.widget.base.units import format_temperature_c as _format_temp
 
 
 WHEEL_NAMES = ("FL", "FR", "RL", "RR")
@@ -813,13 +814,9 @@ class TyresLogic:
             )
         ).upper()
 
-        value = (
-            temp_c * 9.0 / 5.0 + 32.0
-            if unit == "F"
-            else temp_c
-        )
-        suffix = "°F" if unit == "F" else "°"
-        return f"{value:.{decimals}f}{suffix}"
+        # Kelvin/Fahrenheit levam letra; Celsius mantém o grau
+        # histórico. Cor/faixa seguem pelo Celsius real.
+        return _format_temp(temp_c, unit, decimals, bare_degree=True)
 
     @staticmethod
     def status_text(

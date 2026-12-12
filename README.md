@@ -213,6 +213,27 @@ Menu da bandeja, perto do relógio:
 - **Ativar overlays** ou **Desativar overlays**;
 - **Sair**.
 
+### Deixar seu layout como padrão para novos usuários
+
+Posição, tamanho, fundo, cores e opções ficam no perfil salvo do seu PC.
+Para um usuário novo já abrir o programa com o seu layout:
+
+1. Deixe os widgets do jeito que você quer (posição, tamanho, fundo).
+2. No menu principal, grupo **Perfil**, clique em **Exportar padrão** e
+   salve o arquivo `padrao_novos_usuarios.json`.
+3. Coloque esse arquivo ao lado do programa (na mesma pasta do
+   `SectorFlow.exe`). Para ele entrar no instalador, coloque o arquivo
+   em `src/config` antes de gerar o build.
+4. Quem abrir o SectorFlow pela primeira vez, ainda sem configuração
+   salva, já nasce com esse layout. Quem já usa o programa não é
+   alterado.
+
+Quem já usa o programa também pode receber o arquivo e clicar em
+**Importar padrão** no grupo **Perfil**: o layout entra como um perfil
+novo, sem apagar nem sobrescrever o perfil atual. O compartilhamento de
+rede não viaja ligado no arquivo exportado: cada usuário liga o seu se
+quiser.
+
 ## Desinstalação
 
 Use **Configurações > Aplicativos > Aplicativos instalados > SectorFlow ALFA > Desinstalar** ou execute:

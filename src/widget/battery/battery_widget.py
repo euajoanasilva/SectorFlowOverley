@@ -62,6 +62,8 @@ from src.ui.performance import (
     structural_signature,
 )
 from src.widget.base.config_defaults import config_bool
+from src.widget.base.text_fit import clamp_geometry, measure_text_width
+from src.widget.base.units import format_temperature_c
 
 
 class BatteryGauge(QWidget):
@@ -121,11 +123,11 @@ class BatteryGauge(QWidget):
             )
         )
         self.scale = max(
-            0.35,
+            0.05,
             float(scale),
         )
         width = max(
-            34,
+            1,
             round(
                 float(
                     config.get(
@@ -137,7 +139,7 @@ class BatteryGauge(QWidget):
             ),
         )
         height = max(
-            84,
+            1,
             round(
                 float(
                     config.get(
@@ -366,11 +368,16 @@ class BatteryGauge(QWidget):
         font.setBold(True)
         font.setPixelSize(
             max(
-                9,
+                1,
                 round(18 * s),
             )
         )
-        painter.setFont(apply_tabular_numbers(font))
+        font = apply_tabular_numbers(font)
+        while font.pixelSize() > 1 and measure_text_width(
+            font, "100%"
+        ) > w:
+            font.setPixelSize(font.pixelSize() - 1)
+        painter.setFont(font)
         painter.setPen(
             QPen(
                 QColor(
@@ -967,6 +974,12 @@ class BatteryWidget(QWidget):
     ) -> None:
         self.config = config
         self.apply_config()
+        if (
+            not config_bool(config.get("hide_when_unavailable", True), True)
+            and config_bool(config.get("enabled", True), True)
+            and not self.isVisible()
+        ):
+            self.show()
 
     def apply_normalized_geometry(
         self,
@@ -1025,14 +1038,14 @@ class BatteryWidget(QWidget):
                 )
             )
         )
-        self.resize(
-            width,
-            max(
-                100,
-                self.height(),
-            ),
+        clamped = clamp_geometry(
+            x, y, width, max(100, self.height()),
+            screen_geometry.left(), screen_geometry.top(),
+            screen_geometry.width(), screen_geometry.height(),
+            minimum_width=self.minimumWidth(),
+            minimum_height=1,
         )
-        self.move(x, y)
+        self.setGeometry(*clamped)
         self._schedule_metrics()
 
     def update_from_session(
@@ -1056,13 +1069,14 @@ class BatteryWidget(QWidget):
             and not self.edit_mode
         ):
             self.hide()
-        elif (
-            self.view_data.available
-            and config_bool(self.config.get(
-                    "enabled",
-                    True,
-                ), True)
+        elif config_bool(self.config.get(
+                "enabled",
+                True,
+            ), True) and (
+            self.view_data.available or not hide_unsupported
         ):
+            # Desligar "ocultar quando indisponivel" no editor traz o
+            # widget de volta mesmo sem bateria no carro atual.
             self.show()
 
         self._render()
@@ -1174,7 +1188,7 @@ class BatteryWidget(QWidget):
             f"{data.regen_kw:.0f} kW"
         )
         self.motor_temp_card.set_value(
-            f"{data.motor_temp_c:.0f}°"
+            format_temperature_c(data.motor_temp_c, self.config.get("temperature_unit","C"),0,bare_degree=True)
         )
         self.virtual_energy_card.set_value(
             f"{data.virtual_energy_pct:.0f}%"
@@ -1258,6 +1272,14 @@ class BatteryWidget(QWidget):
                 * internal,
             ),
         )
+        # Fator comum pela necessidade medida na fonte real: fonte
+        # maior/larga (editor ate 36px) com a largura minima cortava
+        # os cartoes porque a stylesheet nao tinha fit nenhum. Se o
+        # conteudo medido nao couber, tudo encolhe pelo mesmo fator
+        # (inclusive abaixo da escala minima responsiva).
+        need = self._measured_width_need(self._responsive_scale)
+        if need > self.width() and need > 0:
+            self._responsive_scale *= self.width() / need
         s = self._responsive_scale
         margin = max(
             4,
@@ -1364,6 +1386,67 @@ class BatteryWidget(QWidget):
             self._fit_content,
         )
 
+    def _measured_width_need(self, scale: float) -> float:
+        """Largura que o conteudo pede na fonte real escolhida."""
+        import re as _re
+
+        font_name = str(self.config.get(
+            "font_name", "Bahnschrift Condensed"))
+        try:
+            base_font = max(1, int(self.config.get("font_size", 14)))
+        except (TypeError, ValueError):
+            base_font = 14
+
+        def font_for(ratio: float) -> QFont:
+            font = QFont(font_name)
+            font.setBold(True)
+            font.setPixelSize(max(1, round(base_font * ratio * scale)))
+            return apply_tabular_numbers(font)
+
+        title_font = font_for(0.88)
+        small_font = font_for(0.58)
+        value_font = font_for(0.86)
+        margin = max(1.0, round(12 * scale))
+        gap = max(1.0, round(6 * scale))
+        card_margin = max(1.0, round(4 * scale))
+        gauge_width = max(1.0, float(
+            self.config.get("battery_base_width", 62) or 62) * scale)
+        if getattr(self, "_compact_mode", False):
+            return 2 * margin + gauge_width
+
+        def card_need(card) -> float:
+            value = _re.sub(r"\d", "8", card.value_label.text() or "--")
+            if len(value) < 6:
+                value = "-88.88%"
+            return max(
+                measure_text_width(small_font, card.title_label.text()),
+                measure_text_width(value_font, value),
+            ) + 2 * card_margin + 2
+
+        def row_need(cards) -> float:
+            visible = [c for c in cards if not c.isHidden()]
+            if not visible:
+                return 0.0
+            return sum(card_need(c) for c in visible) + gap * (
+                len(visible) - 1)
+
+        header_need = (
+            measure_text_width(title_font, self.title_label.text())
+            + gap
+            + measure_text_width(small_font, "REGEN")
+            + 2 * max(1.0, round(4 * scale))
+        )
+        info_need = max(
+            header_need,
+            row_need((self.this_card, self.last_card, self.delta_card)),
+            row_need((self.drain_card, self.regen_card,
+                      self.projected_card, self.laps_card)),
+            row_need((self.motor_power_card, self.regen_kw_card,
+                      self.motor_temp_card, self.virtual_energy_card,
+                      self.lap_progress_card)),
+        )
+        return 2 * margin + gauge_width + gap + info_need
+
     def _apply_style(
         self,
         scale: float,
@@ -1373,13 +1456,21 @@ class BatteryWidget(QWidget):
             {},
         )
         tokens = resolve_tokens(self.config)
-        background = colors.get(
-            "background",
-            tokens.background,
+        # Fundo com piso de opacidade: config legada com alfa baixo
+        # no hex (ou background_opacity pequeno) deixava o fundo cru
+        # quase transparente sobre o jogo claro.
+        background = rgba_css(
+            opaque_enough(str(colors.get(
+                "background", tokens.background))).name(
+                QColor.NameFormat.HexRgb),
+            legible_panel_opacity(
+                self.config.get("background_opacity", 0.94)),
         )
         panel = rgba_css(
-            colors.get("panel", tokens.panel),
-            legible_panel_opacity(0.94),
+            opaque_enough(str(colors.get(
+                "panel", tokens.panel))).name(QColor.NameFormat.HexRgb),
+            legible_panel_opacity(
+                self.config.get("panel_opacity", 0.94)),
         )
         border = colors.get(
             "border",
@@ -1408,7 +1499,7 @@ class BatteryWidget(QWidget):
             )
         )
         base_font = max(
-            8,
+            1,
             int(
                 self.config.get(
                     "font_size",
@@ -1417,7 +1508,7 @@ class BatteryWidget(QWidget):
             ),
         )
         title_size = max(
-            8,
+            1,
             round(
                 base_font
                 * 0.88
@@ -1425,7 +1516,7 @@ class BatteryWidget(QWidget):
             ),
         )
         value_size = max(
-            7,
+            1,
             round(
                 base_font
                 * 0.86
@@ -1433,7 +1524,7 @@ class BatteryWidget(QWidget):
             ),
         )
         small_size = max(
-            6,
+            1,
             round(
                 base_font
                 * 0.58
@@ -1572,7 +1663,7 @@ class BatteryWidget(QWidget):
                 {},
             ).get(
                 "edit_border",
-                "#9B5CFF",
+                resolve_tokens(self.config).accent,
             )
         )
         pen = QPen(

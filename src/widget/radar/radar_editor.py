@@ -5,14 +5,18 @@ from typing import Any
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
-    QDialog, QDoubleSpinBox, QFormLayout, QGroupBox,
+    QComboBox, QDialog, QDoubleSpinBox, QFormLayout, QGroupBox,
     QHBoxLayout, QPushButton, QVBoxLayout, QWidget, QTabWidget,
 )
 
 from src.ui.animated_toggle import AnimatedToggle as QCheckBox
-from src.widget.base.editor_layout import add_editor_tab
+from src.widget.base.editor_layout import (
+    add_editor_tab,
+    fit_window_to_screen,
+)
 from src.widget.base.style import apply_editor_style
 from src.widget.base.config_defaults import config_bool
+from src.widget.base.units import convert_length_m, length_to_meters, normalize_length_unit
 
 
 class RadarEditor(QDialog):
@@ -23,7 +27,7 @@ class RadarEditor(QDialog):
         super().__init__(parent)
         self.config = deepcopy(config)
         self.setWindowTitle("Editar Radar")
-        self.resize(760, 620)
+        fit_window_to_screen(self, 760, 620)
         root = QVBoxLayout(self)
         tabs = QTabWidget()
         root.addWidget(tabs, 1)
@@ -47,20 +51,36 @@ class RadarEditor(QDialog):
         range_page = add_editor_tab(tabs, "Distâncias e dimensões")
         dimensions = QGroupBox("Alcance e dimensões dos veículos")
         form = QFormLayout(dimensions)
+        # Comprimento em metros ou polegadas: a tela converte, o
+        # valor guardado continua em metros.
+        length_unit = normalize_length_unit(self.config.get("length_unit", "m"))
+        unit_combo = QComboBox()
+        unit_combo.addItem("Metros", "m")
+        unit_combo.addItem("Polegadas", "in")
+        unit_combo.setCurrentIndex(max(0, unit_combo.findData(length_unit)))
+        unit_combo.currentIndexChanged.connect(
+            lambda: self._set("length_unit", unit_combo.currentData()))
+        form.addRow("Unidade de comprimento:", unit_combo)
         for key, label, low, high, step, default in (
-            ("radar_radius_m", "Alcance lateral (m)", 5, 40, 1, 15),
-            ("vehicle_width_m", "Largura do carro (m)", 1, 4, 0.1, 2),
-            ("vehicle_length_m", "Comprimento do carro (m)", 3, 8, 0.1, 5),
-            ("nearby_side_distance_m", "Aviso de proximidade (m)", 2, 8, 0.1, 4),
-            ("critical_side_distance_m", "Aviso crítico (m)", 1, 5, 0.1, 2.2),
+            ("radar_radius_m", "Alcance lateral", 5, 40, 1, 15),
+            ("vehicle_width_m", "Largura do carro", 1, 4, 0.1, 2),
+            ("vehicle_length_m", "Comprimento do carro", 3, 8, 0.1, 5),
+            ("nearby_side_distance_m", "Aviso de proximidade", 2, 8, 0.1, 4),
+            ("critical_side_distance_m", "Aviso crítico", 1, 5, 0.1, 2.2),
         ):
             spin = QDoubleSpinBox()
-            spin.setRange(low, high)
-            spin.setSingleStep(step)
+            spin.setRange(convert_length_m(low, length_unit),
+                          convert_length_m(high, length_unit))
+            spin.setSingleStep(convert_length_m(step, length_unit))
+            spin.setDecimals(2 if length_unit == "in" else 1)
+            spin.setSuffix(" in" if length_unit == "in" else " m")
             # Default de fabrica, nao o minimo da faixa: sem a chave o
             # editor mostrava o minimo e o primeiro toque gravava ele.
-            spin.setValue(float(self.config.get(key, default)))
-            spin.valueChanged.connect(lambda value, current=key: self._set(current, value))
+            spin.setValue(convert_length_m(
+                float(self.config.get(key, default)), length_unit))
+            spin.valueChanged.connect(
+                lambda value, current=key, unit=length_unit:
+                self._set(current, length_to_meters(value, unit)))
             form.addRow(label, spin)
         range_page.addWidget(dimensions)
         range_page.addStretch(1)

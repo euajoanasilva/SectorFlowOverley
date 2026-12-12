@@ -22,6 +22,14 @@ from .lap_timer_tracker import (
     estimated_total_laps_text,
 )
 from src.widget.base.config_defaults import config_bool
+from src.widget.base.text_fit import (
+    clamp_geometry,
+    fitted_font,
+    header_layout,
+    measure_text_width,
+    minimum_height_for_rows,
+    row_height_for,
+)
 
 
 def format_lap(seconds: float, decimals: int = 3) -> str:
@@ -83,16 +91,35 @@ class LapTimerWidget(QWidget):
         # do valor salvo/editado (a migracao de opacidade antiga ja
         # acontece no overlay_manager).
         self.setWindowOpacity(max(0.10, min(1.0, float(config.get("opacity", 1.0)))))
+        row_keys = (
+            ("show_current", True), ("show_last", True),
+            ("show_best", True), ("show_predicted", True),
+            ("show_theoretical", False), ("show_laps", True),
+            ("show_remaining", False),
+        )
+        enabled_rows = sum(
+            1 for key, default in row_keys
+            if config_bool(config.get(key, default), default)
+        )
+        self.setMinimumHeight(minimum_height_for_rows(
+            enabled_rows, title_height=24, row_height=20, gap=2,
+            margins=16,
+        ))
         self.update()
 
     def apply_normalized_geometry(self, screen) -> None:
         pos, size = self.config.get("position", {}), self.config.get("size", {})
-        self.setGeometry(
-            screen.x() + int(screen.width() * float(pos.get("x", 0.70))),
-            screen.y() + int(screen.height() * float(pos.get("y", 0.48))),
-            max(self.minimumWidth(), int(screen.width() * float(size.get("width", 0.18)))),
-            max(self.minimumHeight(), int(screen.height() * float(size.get("height", 0.27)))),
-        )
+        # Preso a tela: config de outro monitor/escala nao deixa o
+        # widget fora da area visivel.
+        self.setGeometry(*clamp_geometry(
+            screen.x() + screen.width() * float(pos.get("x", 0.70)),
+            screen.y() + screen.height() * float(pos.get("y", 0.48)),
+            max(self.minimumWidth(), screen.width() * float(size.get("width", 0.18))),
+            max(self.minimumHeight(), screen.height() * float(size.get("height", 0.27))),
+            screen.x(), screen.y(), screen.width(), screen.height(),
+            minimum_width=self.minimumWidth(),
+            minimum_height=self.minimumHeight(),
+        ))
 
     def set_edit_mode(self, enabled: bool) -> None:
         self.edit_mode = enabled
@@ -151,22 +178,46 @@ class LapTimerWidget(QWidget):
         font.setFamily(str(self.config.get("font_name", tokens.font_family)))
         apply_tabular_numbers(font)
         title_h = max(20, int(area.height() * 0.13))
-        font.setPixelSize(max(10, int(title_h * float(self.config.get("title_font_scale", 0.52)))))
-        font.setBold(True)
-        p.setFont(font)
-        p.setPen(QColor(colors.get("title", "#F4F6F8")))
-        draw_text_legible(p, QRectF(area.left(), area.top(), area.width() * 0.58, title_h), Qt.AlignmentFlag.AlignVCenter, "LAP TIMER")
-
         position_parts = []
         d = self.data
         if config_bool(self.config.get("show_position", True), True) and d.position:
             position_parts.append(f"P {d.position}/{d.field_count}")
         if config_bool(self.config.get("show_class_position", True), True) and d.class_position:
             position_parts.append(f"C {d.class_position}/{d.class_count}")
-        font.setPixelSize(max(8, int(title_h * 0.40)))
-        p.setFont(font)
-        p.setPen(QColor(colors.get("muted", "#A7B0BA")))
-        draw_text_legible(p, QRectF(area.left() + area.width() * 0.42, area.top(), area.width() * 0.58, title_h), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, "   ".join(position_parts))
+        position_text = "   ".join(position_parts)
+        # Cabecalho medido no texto/fonte reais e repartido
+        # proporcionalmente, com fator comum de encolhimento: as
+        # fracoes fixas 0.58/0.58 se sobrepunham e fonte diferente
+        # (familia/tamanho/negrito) cortava titulo ou posicoes.
+        title_size = max(1, int(title_h * float(self.config.get("title_font_scale", 0.52))))
+        position_size = max(1, int(title_h * float(self.config.get("position_font_scale", 0.40))))
+        font.setBold(config_bool(self.config.get("title_bold", True), True))
+        font.setPixelSize(title_size)
+        title_need = measure_text_width(font, "LAP TIMER")
+        font.setBold(config_bool(self.config.get("position_bold", True), True))
+        font.setPixelSize(position_size)
+        # Modelo maximo P 88/88   C 88/88: nao oscila nem corta ao
+        # crescer o grid.
+        position_need = (
+            measure_text_width(font, "P 88/88   C 88/88")
+            if position_text else 0.0
+        )
+        header_gap = 8.0
+        needs = [title_need] + ([position_need] if position_text else [])
+        widths, factor = header_layout(
+            needs, area.width(), gap=header_gap if position_text else 0.0
+        )
+        font.setBold(config_bool(self.config.get("title_bold", True), True))
+        font.setPixelSize(max(1, round(title_size * factor)))
+        p.setFont(fitted_font(font, "LAP TIMER", widths[0], title_h))
+        p.setPen(QColor(colors.get("title", "#F4F6F8")))
+        draw_text_legible(p, QRectF(area.left(), area.top(), widths[0], title_h), Qt.AlignmentFlag.AlignVCenter, "LAP TIMER")
+        if position_text:
+            font.setBold(config_bool(self.config.get("position_bold", True), True))
+            font.setPixelSize(max(1, round(position_size * factor)))
+            p.setFont(fitted_font(font, position_text, widths[1], title_h))
+            p.setPen(QColor(colors.get("muted", "#A7B0BA")))
+            draw_text_legible(p, QRectF(area.right() - widths[1], area.top(), widths[1], title_h), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, position_text)
         accent_width = max(1.0, title_h * 0.07)
         p.setPen(QPen(QColor(0, 0, 0, 170), accent_width + 2.0))
         p.drawLine(area.left(), area.top() + title_h, area.right(), area.top() + title_h)
@@ -174,9 +225,9 @@ class LapTimerWidget(QWidget):
         p.drawLine(area.left(), area.top() + title_h, area.right(), area.top() + title_h)
 
         rows = self._rows()
-        gap = max(2.0, area.height() * 0.009)
+        gap = max(2.0, area.height() * 0.009) * float(self.config.get("row_gap_scale", 1.0))
         y = area.top() + title_h + gap
-        row_h = max(16.0, (area.bottom() - y - gap * max(0, len(rows) - 1)) / max(1, len(rows)))
+        row_h = row_height_for(area.bottom() - y, len(rows), gap)
         color_map = {
             "text": colors.get("text", "#F4F6F8"), "current": colors.get("current", "#FFFFFF"),
             "best": colors.get("best", "#8B4DFF"), "predicted": colors.get("predicted", "#43BDCA"),
@@ -195,24 +246,40 @@ class LapTimerWidget(QWidget):
                 p.setBrush(opaque_enough(str(row_background)))
                 row_radius = min(BADGE_RADIUS, box.height() / 2.0)
                 p.drawRoundedRect(box, row_radius, row_radius)
-            font.setBold(False)
-            font.setPixelSize(max(7, int(row_h * float(self.config.get("label_font_scale", 0.28)))))
-            p.setFont(font)
+            # Rotulo/valor repartidos pela necessidade medida na
+            # fonte real, com fator comum: fracao fixa cortava o
+            # rotulo longo ou o tempo em fonte mais larga.
+            pad = max(4.0, row_h * .18)
+            label_size = max(1, int(row_h * float(self.config.get("label_font_scale", 0.28))))
+            value_size = max(1, int(row_h * float(self.config.get("value_font_scale", 0.46))))
+            font.setBold(config_bool(self.config.get("label_bold", False), False))
+            font.setPixelSize(label_size)
+            label_need = measure_text_width(font, label)
+            font.setBold(config_bool(self.config.get("value_bold", True), True))
+            font.setPixelSize(value_size)
+            value_need = measure_text_width(font, "--:--.---")
+            cell_widths, cell_factor = header_layout(
+                [label_need, value_need],
+                max(2.0, box.width() - 2 * pad), gap=6.0,
+            )
+            font.setBold(config_bool(self.config.get("label_bold", False), False))
+            font.setPixelSize(max(1, round(label_size * cell_factor)))
+            p.setFont(fitted_font(font, label, cell_widths[0], row_h))
             label_color = colors.get("text", "#F4F6F8") if role == "current" else colors.get("muted", "#A7B0BA")
             p.setPen(QColor(label_color))
-            draw_text_legible(p, box.adjusted(max(6, row_h * .18), 0, -box.width() * .52, 0), Qt.AlignmentFlag.AlignVCenter, label)
-            font.setBold(True)
-            font.setPixelSize(max(10, int(row_h * float(self.config.get("value_font_scale", 0.46)))))
-            p.setFont(font)
+            draw_text_legible(p, QRectF(box.left() + pad, box.top(), cell_widths[0], row_h), Qt.AlignmentFlag.AlignVCenter, label)
+            font.setBold(config_bool(self.config.get("value_bold", True), True))
+            font.setPixelSize(max(1, round(value_size * cell_factor)))
+            p.setFont(fitted_font(font, value, cell_widths[1], row_h))
             p.setPen(QColor(color_map.get(role, color_map["text"])))
-            draw_text_legible(p, box.adjusted(box.width() * .43, 0, -max(6, row_h * .18), 0), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, value)
+            draw_text_legible(p, QRectF(box.right() - pad - cell_widths[1], box.top(), cell_widths[1], row_h), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, value)
             y += row_h + gap
 
         if self.edit_mode:
-            p.setPen(QPen(QColor(colors.get("edit_border", "#8B5CF6")), 2, Qt.PenStyle.DashLine))
+            p.setPen(QPen(QColor(colors.get("edit_border", tokens.accent)), 2, Qt.PenStyle.DashLine))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRect(self.rect().adjusted(1, 1, -2, -2))
-            p.fillRect(self.width() - 14, self.height() - 14, 14, 14, QColor(colors.get("edit_border", "#8B5CF6")))
+            p.fillRect(self.width() - 14, self.height() - 14, 14, 14, QColor(colors.get("edit_border", tokens.accent)))
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if self.edit_mode and event.button() == Qt.MouseButton.LeftButton:

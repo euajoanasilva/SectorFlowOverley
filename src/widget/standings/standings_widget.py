@@ -41,6 +41,8 @@ from .standings_layout import (
     badge_column_enabled,
     category_info_right,
     column_alignment,
+    header_layout,
+    header_measure_model,
     legend_column_keys,
     column_specs as _layout_column_specs,
     minimum_panel_width as _layout_minimum_panel_width,
@@ -67,6 +69,7 @@ from src.widget.base.config_defaults import (
     config_bool,
     standings_default,
 )
+from src.widget.base.text_fit import measure_text_width
 from src.widget.base.style import (
     BADGE_RADIUS,
     SPACING_SM,
@@ -325,12 +328,12 @@ class StandingsWidget(QWidget):
                 min(saved_width, screen_geometry.width()), reference
             )
         width = self._preferred_panel_width()
-        width = min(width, max(320, screen_geometry.width()))
+        width = min(width, max(1, screen_geometry.width()))
         _internal, minimum_scale, _maximum = self._scale_bounds()
         self.setMinimumWidth(
             min(
                 self._minimum_panel_width(minimum_scale),
-                max(320, screen_geometry.width()),
+                max(1, screen_geometry.width()),
             )
         )
         self._fitted_column_keys = self._visible_column_keys()
@@ -341,6 +344,11 @@ class StandingsWidget(QWidget):
             min(x, screen_geometry.right() - width + 1),
         )
         y = int(screen_geometry.top() + screen_geometry.height() * float(position.get("y", self._default("position")["y"])))
+        height = min(height, max(1, screen_geometry.height()))
+        y = max(
+            screen_geometry.top(),
+            min(y, screen_geometry.bottom() - height + 1),
+        )
         self.resize(width, height)
         self.move(x, y)
         self._update_scale()
@@ -723,6 +731,16 @@ class StandingsWidget(QWidget):
         if self._fitting_height or not self._bool("auto_fit_height"):
             return
         desired = self._desired_content_height()
+        # Teto: altura automatica nunca passa da area util da tela
+        # (muitas categorias/linhas empurravam o painel para fora).
+        screen = self.screen()
+        if screen is not None:
+            available = screen.availableGeometry()
+            room = available.bottom() - self.y() + 1
+            desired = max(
+                self.minimumHeight(),
+                min(desired, available.height(), max(1, room)),
+            )
         if abs(self.height() - desired) <= 1:
             return
         self._fitting_height = True
@@ -748,18 +766,31 @@ class StandingsWidget(QWidget):
         _internal, minimum_scale, _maximum = self._scale_bounds()
         minimum = self._minimum_panel_width(minimum_scale)
         screen = self.screen()
+        available_rect = None
         if screen is not None:
-            available = screen.availableGeometry().width()
-            desired = min(desired, available)
-            minimum = min(minimum, available)
-        desired = max(320, desired)
-        self.setMinimumWidth(max(320, minimum))
+            available_rect = screen.availableGeometry()
+            desired = min(desired, available_rect.width())
+            minimum = min(minimum, available_rect.width())
+        # Sem piso fixo: desligar colunas estreita o painel ate a
+        # soma das restantes e ligar alarga de volta; piso de 320
+        # segurava largura fantasma e o cabecalho nao acompanhava.
+        desired = max(1, desired)
+        self.setMinimumWidth(max(1, minimum))
         self._fitted_column_keys = self._visible_column_keys()
         if abs(self.width() - desired) <= 1:
             return
         self._fitting_width = True
         try:
             self.resize(desired, self.height())
+            if available_rect is not None:
+                # Alargar ao ligar coluna nao empurra para fora.
+                x = max(
+                    available_rect.left(),
+                    min(self.x(),
+                        available_rect.right() - desired + 1),
+                )
+                if x != self.x():
+                    self.move(x, self.y())
         finally:
             self._fitting_width = False
 
@@ -963,87 +994,149 @@ class StandingsWidget(QWidget):
 
     def _draw_global_header(self, painter: QPainter, rect: QRectF) -> None:
         colors = self.config.get("colors", {})
+        # Fundo quase opaco: com a opacidade das linhas o texto do jogo
+        # atras do overlay vazava pelo cabecalho e parecia texto
+        # sobreposto ao Quali/relogios. Opacidade zero continua
+        # significando fundo invisivel, como no painel.
+        try:
+            row_opacity = float(self._value("row_opacity"))
+        except (TypeError, ValueError):
+            row_opacity = 0.78
+        header_opacity = max(0.92, row_opacity) if row_opacity > 0 else 0.0
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(
             self._color_with_opacity(
                 colors.get("header_background", "#080B10"),
-                self._value("row_opacity"),
+                header_opacity,
             )
         )
         painter.drawRect(rect)
         items = self._header_items()
-        # As larguras usam pesos fixos por tipo de informacao. Medir o texto
-        # atual fazia os blocos oscilarem quando um relogio ganhava digitos ou
-        # os algarismos mudavam de largura. Os pesos sao normalizados para
-        # continuar ocupando exatamente toda a faixa disponivel.
-        preferred_widths = [max(0.01, float(fraction)) for _text, fraction, _icon in items]
-        preferred_total = sum(preferred_widths) or 1.0
-        x = rect.left()
-        for index, (text, fraction, icon) in enumerate(items):
-            width = rect.width() * preferred_widths[index] / preferred_total
-            if index == len(items) - 1:
-                width = rect.right() - x
-            cell = QRectF(x, rect.top(), width, rect.height())
-            x += width
-            # Cada item ocupa proporcionalmente toda a largura restante, sem
-            # linhas verticais. A fonte parte do tamanho configurado e so e
-            # reduzida abaixo quando o conteudo realmente nao cabe na celula.
-            self._column_content_scale = 1.0
-            painter.setFont(self._section_font("global_header_font_size", 20.0, cell, 1.0 if index == 0 else 0.86))
-            painter.setPen(QColor(colors.get("text", "#FFFFFF")))
-            target = cell.adjusted(4 * self._scale, 0, -3 * self._scale, 0)
+        if not items:
+            return
+        # Medir cada item (texto + icone + respiro) na fonte
+        # configurada e dividir a largura proporcionalmente a essa
+        # necessidade. As fracoes fixas antigas quebravam o cabecalho
+        # ao ativar/desativar alguma coisa: desligar colunas estreita
+        # o painel e ativar um item do cabecalho reparte a mesma
+        # largura entre mais celulas, mas a fonte nao acompanhava --
+        # relogios e estado da pista viravam "11:..." e "...".
+        # Agora, se a soma medida nao couber, fonte, icone e respiro
+        # encolhem todos pelo mesmo fator e nada e cortado.
+        self._column_content_scale = 1.0
+        prepared: list[dict[str, Any]] = []
+        for index, (text, _fraction, icon) in enumerate(items):
+            cell_probe = QRectF(rect.left(), rect.top(), rect.width(), rect.height())
+            font = self._section_font(
+                "global_header_font_size",
+                20.0,
+                cell_probe,
+                1.0 if index == 0 else 0.86,
+            )
+            font.setBold(True)
             icon_path = PROJECT_ROOT / "images" / "incos01" / icon
-            if icon and icon_path.is_file():
-                icon_size = min(target.height() * 0.70, target.width() * 0.24)
+            has_icon = bool(icon and icon_path.is_file())
+            label = text if has_icon else f"{icon}  {text}".strip()
+            icon_size = (
+                min(rect.height() * 0.70, 28.0 * self._scale)
+                if has_icon
+                else 0.0
+            )
+            padding = 8.0 * self._scale
+            # Medir um modelo estavel (digitos viram 8, estados curtos
+            # reservam o maior) para os blocos nao oscilarem quando o
+            # relogio muda de digito ou a pista seca/molha.
+            # Comprimento maximo do item (88:88:88, 88x/88x) e largura
+            # com overhang do boundingRect: medir so o texto atual
+            # cortava quando o relogio/limite crescia ou a fonte
+            # escolhida vazava alem do avanco.
+            measure_label = header_measure_model(label)
+            need = (
+                measure_text_width(font, measure_label)
+                + padding
+                + (icon_size + 4.0 * self._scale if has_icon else 0.0)
+            )
+            prepared.append(
+                {
+                    "label": label,
+                    "font": font,
+                    "icon_path": icon_path,
+                    "has_icon": has_icon,
+                    "icon_size": icon_size,
+                    "need": max(1.0, need),
+                }
+            )
+        widths, factor = header_layout(
+            [item["need"] for item in prepared], rect.width()
+        )
+        x = rect.left()
+        for index, (item, width) in enumerate(zip(prepared, widths)):
+            if index == len(prepared) - 1:
+                width = rect.right() - x
+            cell = QRectF(x, rect.top(), max(1.0, width), rect.height())
+            x += width
+            font = QFont(item["font"])
+            font.setPixelSize(max(3, round(font.pixelSize() * factor)))
+            painter.setFont(font)
+            painter.setPen(QColor(colors.get("text", "#FFFFFF")))
+            label = item["label"]
+            icon_size = item["icon_size"] * factor
+            gap = 4.0 * self._scale * factor if item["has_icon"] else 0.0
+            # Arredondamento do tamanho da fonte nao pode empurrar o
+            # texto para fora da celula.
+            available_text = max(
+                1.0,
+                cell.width()
+                - (icon_size + gap if item["has_icon"] else 0.0)
+                - 4.0 * self._scale * factor,
+            )
+            while (
+                font.pixelSize() > 3
+                and measure_text_width(font, label) > available_text
+            ):
+                font.setPixelSize(font.pixelSize() - 1)
+            painter.setFont(font)
+            text_width = measure_text_width(font, label)
+            group_width = min(
+                cell.width(),
+                (icon_size + gap if item["has_icon"] else 0.0) + text_width,
+            )
+            group_left = cell.center().x() - group_width / 2.0
+            target = QRectF(
+                group_left + (icon_size + gap if item["has_icon"] else 0.0),
+                cell.top(),
+                max(1.0, group_width - (icon_size + gap if item["has_icon"] else 0.0)),
+                cell.height(),
+            )
+            painter.save()
+            painter.setClipRect(cell)
+            if item["has_icon"] and icon_size >= 1.0:
                 pixmap = self._static_icon_pixmap(
-                    icon_path,
+                    item["icon_path"],
                     max(1, int(icon_size)),
                     max(1, int(icon_size)),
                 )
                 if pixmap is not None:
-                    label = text
-                    text_width = QFontMetrics(painter.font()).horizontalAdvance(label)
-                    group_width = min(
-                        target.width(),
-                        pixmap.width() + 4 * self._scale + text_width,
-                    )
-                    group_left = target.center().x() - group_width / 2.0
                     painter.drawPixmap(
                         int(group_left),
-                        int(target.center().y() - pixmap.height() / 2),
+                        int(cell.center().y() - pixmap.height() / 2),
                         pixmap,
                     )
-                    target.setLeft(group_left + pixmap.width() + 4 * self._scale)
-                    target.setRight(min(cell.right() - 3 * self._scale, target.left() + text_width))
-                else:
-                    label = text
-            else:
-                label = f"{icon}  {text}".strip()
-            font = painter.font()
-            font.setBold(True)
-            while font.pixelSize() > 7 and QFontMetrics(font).horizontalAdvance(label) > max(1.0, target.width()):
-                font.setPixelSize(font.pixelSize() - 1)
-            painter.setFont(font)
-            label = painter.fontMetrics().elidedText(
+            # Sem elisao: o fator ja garantiu que o texto cabe. O
+            # recorte da celula e so a ultima garantia contra
+            # sobreposicao em largura extrema.
+            painter.drawText(
+                target,
+                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                 label,
-                Qt.TextElideMode.ElideRight,
-                max(1, int(target.width())),
             )
-            painter.save()
-            painter.setClipRect(cell)
-            alignment = Qt.AlignmentFlag.AlignVCenter | (
-                Qt.AlignmentFlag.AlignLeft
-                if icon and icon_path.is_file()
-                else Qt.AlignmentFlag.AlignHCenter
-            )
-            painter.drawText(target, alignment, label)
             painter.restore()
-            if index < len(items) - 1:
+            if index < len(prepared) - 1:
                 painter.setPen(
                     QPen(
                         self._color_with_opacity(
                             colors.get("header_separator", "#2A3540"),
-                            self._value("row_opacity"),
+                            header_opacity,
                         ),
                         max(0.7, 1.0 * self._scale),
                     )
@@ -1256,20 +1349,32 @@ class StandingsWidget(QWidget):
         if category.show_count:
             icon_extra = min(rect.height() * 0.68, 28.0 * self._scale) + 3.0 * self._scale
         font = QFont(base_category_font)
+        # Desligar colunas antes de BEST estreita a area da
+        # categoria; ligar legendas tambem. Medir na fonte real
+        # (com overhang) e encolher fonte/respiro/icone pelo mesmo
+        # fator, sem piso de 7px que elidia HYPERCAR/contagem.
         while True:
-            metrics = QFontMetrics(font)
             needs = [
-                metrics.horizontalAdvance(text) + padding
+                measure_text_width(font, text) + padding
                 + (icon_extra if key == "count" else 0.0)
                 for key, text in definitions
             ]
             widths = proportional_widths(needs, info_width, gap=gap)
+            usable = max(1.0, info_width - gap * (len(needs) - 1))
+            factor = min(1.0, usable / max(1.0, sum(needs)))
             fits = all(
-                need <= width + 1.0 for need, width in zip(needs, widths)
+                need * factor <= width + 1.0
+                for need, width in zip(needs, widths)
             )
-            if fits or font.pixelSize() <= 7:
+            if fits and factor >= 1.0:
                 break
-            font.setPixelSize(font.pixelSize() - 1)
+            if font.pixelSize() <= 3:
+                break
+            font.setPixelSize(max(
+                3, int(font.pixelSize() * min(0.95, factor))))
+            padding *= min(0.95, factor)
+            icon_extra *= min(0.95, factor)
+            gap = max(1.0, gap * min(0.95, factor))
         boxes: list[tuple[QRectF, str]] = []
         x = rect.left()
         for (key, text), width in zip(definitions, widths):
@@ -1344,7 +1449,8 @@ class StandingsWidget(QWidget):
                 )
             else:
                 painter.setPen(QColor(colors.get("text", "#F4F6F8")))
-            target = box.adjusted(8 * self._scale, 0, -8 * self._scale, 0)
+            inset = min(8 * self._scale, max(0.0, box.width() * 0.08))
+            target = box.adjusted(inset, 0, -inset, 0)
             if key == "count":
                 size = min(target.height() * .68, target.width() * .26)
                 pixmap = self._static_icon_pixmap(
@@ -1481,8 +1587,8 @@ class StandingsWidget(QWidget):
             legend_font = self._section_font("column_legend_font_size", 12.0, rect, letter_spacing=1.0)
             label = COLUMN_LEGEND_LABELS.get(key, key.upper())
             while (
-                legend_font.pixelSize() > 6
-                and QFontMetrics(legend_font).horizontalAdvance(label)
+                legend_font.pixelSize() > 3
+                and measure_text_width(legend_font, label)
                 > max(1.0, cell.width() - 2)
             ):
                 legend_font.setPixelSize(legend_font.pixelSize() - 1)
@@ -1745,6 +1851,8 @@ class StandingsWidget(QWidget):
                 row.country_code,
                 max_width,
                 max_height,
+                # Globinho na cor das letras do widget (tema/fonte).
+                text_color=colors.get("text", "#FFFFFF"),
             )
             if pixmap is not None:
                 fitted = QRectF(
@@ -1756,7 +1864,7 @@ class StandingsWidget(QWidget):
                 painter.drawPixmap(fitted, pixmap, QRectF(pixmap.rect()))
             else:
                 painter.setFont(self._font(0.70, False, emoji=True))
-                painter.setPen(QColor("#FFFFFF"))
+                painter.setPen(QColor(colors.get("text", "#FFFFFF")))
                 painter.drawText(
                     rect,
                     Qt.AlignmentFlag.AlignCenter,
@@ -2489,6 +2597,7 @@ class StandingsWidget(QWidget):
             scale=effective,
             margin=margin,
             reserve=self._penalty_popup_reserve(effective),
+            floor=1.0,
         )
 
     def _preferred_panel_width(self, scale: float | None = None) -> int:

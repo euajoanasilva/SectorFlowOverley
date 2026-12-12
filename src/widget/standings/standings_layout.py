@@ -429,3 +429,56 @@ def proportional_widths(
     # Ajuste de arredondamento: a soma fecha exatamente no disponível.
     widths[-1] += usable - sum(widths)
     return widths
+
+
+def header_layout(
+    needs: Sequence[float],
+    available: float,
+) -> tuple[list[float], float]:
+    """Larguras das células do cabeçalho global e fator da fonte/ícone.
+
+    As necessidades são medidas pelo chamador (texto + ícone + respiro
+    na fonte configurada). A largura é dividida proporcionalmente a
+    essa necessidade — nunca por frações fixas, que davam espaço
+    demais ao tipo de sessão e de menos aos relógios/estado da pista
+    quando colunas eram desligadas (painel mais estreito) ou um item
+    do cabeçalho era ativado. Se a soma medida não couber, o fator
+    devolvido encolhe fonte, ícone e respiro de todos os itens pelo
+    mesmo tanto, então nenhum item é elidido nem sobrepõe o vizinho
+    em qualquer combinação de colunas/opções e escala.
+    """
+    values = [max(1.0, float(need)) for need in needs]
+    if not values:
+        return [], 1.0
+    usable = max(float(len(values)), float(available))
+    total = sum(values)
+    factor = min(1.0, usable / total) if total > 0.0 else 1.0
+    return proportional_widths(values, usable), factor
+
+
+import re as _re
+
+_TIME_LIKE = _re.compile(r"^\d{1,2}:\d{2}(:\d{2})?$")
+_LIMITS_LIKE = _re.compile(r"^\d+\s*x\s*/\s*\d+\s*x$", _re.IGNORECASE)
+
+
+def header_measure_model(label: str) -> str:
+    """Modelo estável de medição do cabeçalho, no comprimento máximo.
+
+    Medir só o texto atual fazia a célula nascer estreita e cortar
+    quando o valor crescia: relógio de sessão ``8:88`` virando
+    ``88:88:88`` numa corrida longa, limites ``8x/8x`` virando
+    ``88x/88x``. O modelo reserva o maior comprimento que aquele
+    item pode atingir, com dígitos trocados por 8 (o mais largo na
+    maioria das fontes) para os blocos não oscilarem a cada segundo.
+    """
+    text = str(label or "").strip()
+    if text in {"Dry", "Damp", "Wet"}:
+        return "Damp"
+    if text in {"Quali", "Race", "Practice", "Session"}:
+        return "Practice"
+    if _LIMITS_LIKE.match(text):
+        return "88x/88x"
+    if _TIME_LIKE.match(text):
+        return "88:88:88"
+    return _re.sub(r"\d", "8", text)

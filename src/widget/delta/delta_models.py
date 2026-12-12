@@ -123,15 +123,16 @@ def fastest_strip_color(colors: object, section_style: object = None) -> str:
     return FASTEST_LAP_PURPLE
 
 
-def format_temperature_c(value: float | None) -> str:
-    """Temperatura do cabecalho: ``20°``; sem dado (None/0) vira ``--°``."""
+def format_temperature_c(value: float | None, unit: object = "C") -> str:
+    """Temperatura do cabecalho na unidade escolhida; sem dado vira ``--°``."""
     try:
         number = float(value)  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return "--°"
     if number == 0.0:
         return "--°"
-    return f"{number:.0f}°"
+    from src.widget.base.units import format_temperature_c as _fmt
+    return _fmt(number, unit, 0, bare_degree=True)
 
 
 def format_day_time(seconds: float | None) -> str:
@@ -232,7 +233,7 @@ def themed_header_section_styles(
     border: str,
     factory_defaults: object,
 ) -> dict:
-    """Estilos de secao do cabecalho seguindo o tema escolhido.
+    """Estilos de secao (cabecalho, barra e historico) seguindo o tema.
 
     Os estilos ``header``/``header_cells`` nasciam com fundo/borda
     fixos de fabrica e venciam o tema (standings/relative seguiam o
@@ -254,6 +255,17 @@ def themed_header_section_styles(
         "header_cells": (
             palette.get("header_cell_background", panel),
             palette.get("header_separator", border),
+        ),
+        # Barra de ganho/perda e historico tambem: o fundo/borda de
+        # fabrica dessas secoes vencia o tema escolhido. As secoes
+        # semanticas (destaque, volta rapida, setores roxos) ficam.
+        "delta_bar": (
+            palette.get("panel", panel),
+            palette.get("border", border),
+        ),
+        "history": (
+            palette.get("history_background", panel),
+            palette.get("history_border", border),
         ),
     }
     for section, (themed_background, themed_border) in themed.items():
@@ -335,6 +347,17 @@ def fastest_strip_segments(
             widths["name"] = max(
                 0.0, widths["name"] - (total() - inner)
             )
+        # 4) Garantia final (largura extrema): marca/bandeira encolhem
+        # proporcionalmente ate a faixa fechar na largura interna;
+        # o chamador ja encolheu a fonte comum antes deste degrau
+        # (fastest_strip_font_factor), entao posicao/tempo nao cortam.
+        if total() > inner:
+            excess = total() - inner
+            shrinkable = widths["logo"] + widths["flag"]
+            if shrinkable > 0:
+                cut = min(excess, shrinkable)
+                widths["logo"] -= cut * widths["logo"] / shrinkable
+                widths["flag"] -= cut * widths["flag"] / shrinkable
 
     segments: dict[str, tuple[float, float]] = {}
     x = 0.0
@@ -473,3 +496,58 @@ def fastest_text_color(
         if _contrast(candidate, background) >= 4.5:
             return candidate
     return "#FFFFFF"
+
+
+def fastest_strip_font_factor(
+    inner_width: float,
+    gap: float,
+    logo_width: float,
+    name_width: float,
+    position_width: float,
+    flag_width: float,
+    time_width: float,
+) -> float:
+    """Fator da fonte comum da faixa de volta rapida (ultimo degrau).
+
+    A ordem de ceder e: espacos, marca, bandeira e nome abreviado
+    (``fastest_strip_segments``). Se mesmo assim marca + bandeira +
+    posicao + tempo estourarem a largura, a fonte comum de nome,
+    posicao/categoria e tempo encolhe pelo mesmo fator -- nunca so a
+    da posicao/categoria, e nunca cortando o tempo.
+    """
+    inner = max(0.0, float(inner_width))
+    widths = {
+        "logo": max(0.0, float(logo_width)),
+        "name": max(0.0, float(name_width)),
+        "position": max(0.0, float(position_width)),
+        "flag": max(0.0, float(flag_width)),
+        "time": max(0.0, float(time_width)),
+    }
+    present = [key for key, value in widths.items() if value > 0]
+    gap = max(0.0, float(gap))
+    total = sum(widths.values()) + gap * max(0, len(present) - 1)
+    if total <= inner:
+        return 1.0
+    # Degraus anteriores: espacos, marca e bandeira menores, nome zero.
+    gap = max(2.0, gap * 0.5) if gap > 2.0 else gap
+    if widths["logo"] > 0:
+        widths["logo"] = max(min(widths["logo"], 24.0),
+                             widths["logo"] * 0.55)
+    if widths["flag"] > 0:
+        widths["flag"] = max(min(widths["flag"], 18.0),
+                             widths["flag"] * 0.6)
+    fixed = (
+        widths["logo"] + widths["flag"]
+        + gap * max(0, len(present) - 1)
+    )
+    text = widths["position"] + widths["time"]
+    if text <= 0:
+        return 1.0
+    if fixed + text <= inner:
+        return 1.0
+    available_text = inner - fixed
+    if available_text <= 0:
+        # Nem as imagens minimas cabem: fonte bem menor e as imagens
+        # cedem o resto no degrau final dos segmentos.
+        return max(0.05, inner / (fixed + text))
+    return max(0.05, min(1.0, available_text / text))

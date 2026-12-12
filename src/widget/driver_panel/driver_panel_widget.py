@@ -169,6 +169,9 @@ class DriverPanelWidget(QWidget):
             int(screen_geometry.height() * height_ratio),
         )
 
+        from src.widget.base.text_fit import clamp_geometry
+        x, y, width, height = clamp_geometry(
+            x, y, width, height, screen_geometry)
         self.setGeometry(x, y, width, height)
 
     def update_telemetry(self, player_data: Any) -> None:

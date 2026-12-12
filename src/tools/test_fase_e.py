@@ -78,7 +78,7 @@ class DefaultFlagImageTests(unittest.TestCase):
     def test_store_falls_back_to_default_flag(self) -> None:
         source = _source("src/widget/standings/standings_assets.py")
         # Pais nao identificado -> padrao, nao globo/emoji.
-        self.assertIn("return self._default_pixmap(width, height)", source)
+        self.assertIn("return self._default_pixmap(width, height, text_color)", source)
         # Download falhou -> padrao ate a proxima tentativa.
         self.assertIn("_failed_until.get(iso", source)
         # Arquivo em disco primeiro, copia embutida depois.

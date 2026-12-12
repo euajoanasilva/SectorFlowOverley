@@ -16,6 +16,8 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor,
+    QFont,
+    QFontMetricsF,
     QBrush,
     QMouseEvent,
     QPaintEvent,
@@ -42,6 +44,11 @@ from .flags_models import (
     FlagsSnapshot,
 )
 from src.widget.base.config_defaults import config_bool
+from src.widget.base.text_fit import (
+    clamp_geometry,
+    common_fit_factor,
+    measure_text_width,
+)
 from src.ui.performance import (
     StructuralGate,
     set_stylesheet_if_changed,
@@ -873,14 +880,12 @@ class FlagsWidget(QWidget):
             )
         )
 
-        self.resize(
-            width,
-            max(
-                50,
-                self.height(),
-            ),
-        )
-        self.move(x, y)
+        self.setGeometry(*clamp_geometry(
+            x, y, width, max(50, self.height()),
+            screen_geometry.left(), screen_geometry.top(),
+            screen_geometry.width(), screen_geometry.height(),
+            minimum_width=self.minimumWidth(), minimum_height=1,
+        ))
         self._schedule_responsive_update()
 
     def resizeEvent(
@@ -1092,6 +1097,7 @@ class FlagsWidget(QWidget):
         self.yellow_radar.set_ui_scale(s)
         self.blue_radar.set_ui_scale(s)
         self._apply_reference_style(s)
+        self._elide_pill_labels()
 
         QTimer.singleShot(
             0,
@@ -1132,7 +1138,7 @@ class FlagsWidget(QWidget):
         )
 
         base_font = max(
-            8.0,
+            1.0,
             float(
                 self.config.get(
                     "font_size",
@@ -1141,7 +1147,7 @@ class FlagsWidget(QWidget):
             ),
         )
         title_size = max(
-            4,
+            1,
             round(
                 base_font
                 * 0.60
@@ -1149,7 +1155,7 @@ class FlagsWidget(QWidget):
             ),
         )
         value_size = max(
-            5,
+            1,
             round(
                 base_font
                 * 0.90
@@ -1157,7 +1163,7 @@ class FlagsWidget(QWidget):
             ),
         )
         green_size = max(
-            6,
+            1,
             round(
                 base_font
                 * 1.25
@@ -1189,6 +1195,55 @@ class FlagsWidget(QWidget):
                 tokens.font_family,
             )
         )
+        # Fit por pill medido no texto/fonte reais, com fator
+        # comum: os rotulos com politica Ignored so recortavam sem
+        # encolher, e fonte diferente/larga cortava categoria,
+        # piloto, posicao e distancia.
+        def measured(size: int, text: str, spacing: float = 0.0) -> float:
+            font = QFont(family)
+            font.setBold(True)
+            font.setPixelSize(max(1, size))
+            if spacing:
+                font.setLetterSpacing(
+                    QFont.SpacingType.AbsoluteSpacing, spacing)
+            return measure_text_width(font, text)
+
+        outer = max(1.0, round(5 * scale))
+        top_gap = max(1.0, round(10 * scale))
+        pill_pad = 2 * max(1.0, round(10 * scale))
+        available = max(1.0, self.width() - 2 * outer)
+
+        def pill_need(value_text: str, title_text: str) -> float:
+            return max(
+                measured(value_size, value_text),
+                measured(title_size, title_text, 1.0),
+            ) + pill_pad
+
+        driver_model = "W" * 14
+        top_need = (
+            pill_need("HYPERCAR", "Categoria")
+            + pill_need(driver_model, "Piloto")
+            + pill_need("P88", "Posição")
+            + 2 * top_gap
+        )
+        distance_need = max(
+            measured(value_size, "888m | 88.8s"),
+            measured(title_size, "Distância/Tempo", 1.0),
+        ) + 2 * max(1.0, round(20 * scale))
+        green_need = measured(
+            green_size, "◆ GREEN FLAG ◆"
+        ) + 2 * green_padding_h
+        factor = min(
+            common_fit_factor([top_need], available),
+            common_fit_factor([distance_need], available),
+            common_fit_factor([green_need], max(1.0, self.width())),
+        )
+        if factor < 1.0:
+            title_size = max(1, round(title_size * factor))
+            value_size = max(1, round(value_size * factor))
+            green_size = max(1, round(green_size * factor))
+        self._pill_font_family = family
+        self._pill_value_size = value_size
 
         self.setStyleSheet(
             f"""
@@ -1277,6 +1332,49 @@ class FlagsWidget(QWidget):
             """
         )
 
+    def _set_pill_text(self, label: QLabel, text: str) -> None:
+        label.setProperty("fullText", str(text))
+        label.setText(str(text))
+        self._elide_pill_labels()
+
+    def _elide_pill_labels(self) -> None:
+        """Nome longo elide com reticencias explicitas, sem recorte.
+
+        O fit por pill ja encolhe a fonte comum; o nome do piloto
+        pode ser arbitrariamente longo, entao ele (e, como garantia,
+        categoria/posicao) elide de forma visivel na largura real
+        da pill em vez de ser cortado no meio da letra.
+        """
+        family = getattr(self, "_pill_font_family", "")
+        size = getattr(self, "_pill_value_size", 0)
+        if not family or not size:
+            return
+        font = QFont(family)
+        font.setBold(True)
+        font.setPixelSize(max(1, size))
+        metrics = QFontMetricsF(font)
+        pairs = (
+            (self.yellow_category_frame, self.yellow_category),
+            (self.yellow_driver_frame, self.yellow_driver),
+            (self.yellow_position_frame, self.yellow_position),
+            (self.blue_category_frame, self.blue_category),
+            (self.blue_driver_frame, self.blue_driver),
+            (self.blue_position_frame, self.blue_position),
+        )
+        for frame, label in pairs:
+            full = label.property("fullText")
+            if not isinstance(full, str) or not full:
+                full = label.text()
+                label.setProperty("fullText", full)
+            available = frame.width() - 2 * max(
+                1, round(10 * self._responsive_scale))
+            if available <= 0:
+                continue
+            elided = metrics.elidedText(
+                full, Qt.TextElideMode.ElideRight, available)
+            if label.text() != elided:
+                label.setText(elided)
+
     def update_from_session(
         self,
         session: Any,
@@ -1306,13 +1404,13 @@ class FlagsWidget(QWidget):
         # Os painéis de amarela e azul podem ficar visíveis ao mesmo tempo.
         if yellow.active:
 
-            self.yellow_category.setText(
+            self._set_pill_text(self.yellow_category,
                 yellow.category
             )
-            self.yellow_driver.setText(
+            self._set_pill_text(self.yellow_driver,
                 yellow.driver
             )
-            self.yellow_position.setText(
+            self._set_pill_text(self.yellow_position,
                 f"P{yellow.position}"
                 if yellow.position > 0
                 else "---"
@@ -1431,13 +1529,13 @@ class FlagsWidget(QWidget):
         # Caso 2: somente azul.
         if blue.active and not yellow.active:
 
-            self.blue_category.setText(
+            self._set_pill_text(self.blue_category,
                 blue.category
             )
-            self.blue_driver.setText(
+            self._set_pill_text(self.blue_driver,
                 blue.driver
             )
-            self.blue_position.setText(
+            self._set_pill_text(self.blue_position,
                 f"P{blue.position}"
                 if blue.position > 0
                 else "---"
@@ -1666,8 +1764,12 @@ class FlagsWidget(QWidget):
         painter.setRenderHint(
             QPainter.RenderHint.Antialiasing
         )
+        colors = self.config.get("colors", {})
+        if not isinstance(colors, dict):
+            colors = {}
+        tokens = resolve_tokens(self.config)
         pen = QPen(
-            QColor("#9B5CFF"),
+            QColor(colors.get("edit_border", tokens.accent)),
             max(
                 1.0,
                 2.0
@@ -1703,7 +1805,7 @@ class FlagsWidget(QWidget):
             Qt.PenStyle.NoPen
         )
         painter.setBrush(
-            QColor("#FFFFFF")
+            QColor(colors.get("edit_border", tokens.accent))
         )
         painter.drawRect(
             self._resize_handle_rect()

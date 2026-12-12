@@ -28,6 +28,8 @@
       "delta_smoothing": 12,
       "history_points": 240,
       "fastest_lap_show_seconds": 5,
+      "default_flag_mode": "program",
+      "default_flag_image": "",
       "fastest_lap_fade_seconds": 0.3,
       "fastest_lap_always_visible": false,
       "fastest_lap_scope": "all_classes",
@@ -213,7 +215,8 @@
         }
       },
       "sector_show_seconds": 5,
-      "sector_background_opacity": 0.92
+      "sector_background_opacity": 0.92,
+      "temperature_unit": "C"
     },
     "flags": {
       "enabled": false,
@@ -487,7 +490,8 @@
         "edit_border": "#FFD21F",
         "accent": "#FFD21F",
         "title": "#FFFFFF"
-      }
+      },
+      "temperature_unit": "C"
     },
     "map": {
       "enabled": false,
@@ -614,7 +618,8 @@
         "IC": "",
         "P2E": ""
       },
-      "map_fps": 60
+      "map_fps": 60,
+      "length_unit": "m"
     },
     "standings": {
       "enabled": false,
@@ -755,6 +760,8 @@
       "show_header_split": true,
       "show_position_change": true,
       "use_flag_images": true,
+      "default_flag_mode": "program",
+      "default_flag_image": "",
       "flag_provider_url": "https://flagcdn.com/40x30/{code}.png",
       "flag_cache_directory": "data/flags",
       "flag_download_timeout_seconds": 3.0,
@@ -843,6 +850,19 @@
       "reserve_laps": 1,
       "show_energy": true,
       "font_name": "Segoe UI",
+      "background_enabled": true,
+      "row_backgrounds": true,
+      "border_radius": 12,
+      "title_font_scale": 0.52,
+      "status_font_scale": 0.42,
+      "label_font_scale": 0.31,
+      "value_font_scale": 0.43,
+      "title_bold": true,
+      "status_bold": true,
+      "label_bold": true,
+      "value_bold": true,
+      "row_gap_scale": 1.0,
+      "accent_width_scale": 1.0,
       "colors": {
         "background": "#000000",
         "panel": "#1A1A1A",
@@ -850,6 +870,7 @@
         "border": "#FFFFFF",
         "accent": "#FFD21F",
         "title": "#FFFFFF",
+        "status": "#E8E8E8",
         "text": "#FFFFFF",
         "muted": "#E8E8E8",
         "good": "#00FF88",
@@ -929,6 +950,8 @@
       "show_position_change": true,
       "show_country_flag": true,
       "use_flag_images": true,
+      "default_flag_mode": "program",
+      "default_flag_image": "",
       "flag_provider_url": "https://flagcdn.com/40x30/{code}.png",
       "flag_cache_directory": "data/flags",
       "flag_download_timeout_seconds": 3,
@@ -1079,7 +1102,8 @@
         "edit_border": "#FFD21F",
         "blue": "#1E88E5"
       },
-      "use_class_colors": true
+      "use_class_colors": true,
+      "length_unit": "m"
     },
     "driver_panel": {
       "always_on_top": true,
@@ -1251,6 +1275,12 @@
       "title_font_scale": 0.52,
       "label_font_scale": 0.28,
       "value_font_scale": 0.46,
+      "position_font_scale": 0.4,
+      "title_bold": true,
+      "position_bold": true,
+      "label_bold": false,
+      "value_bold": true,
+      "row_gap_scale": 1.0,
       "colors": {
         "background": "#000000",
         "panel": "#1A1A1A",
@@ -1298,6 +1328,8 @@
       "delta_smoothing": 12,
       "history_points": 240,
       "fastest_lap_show_seconds": 5,
+      "default_flag_mode": "program",
+      "default_flag_image": "",
       "fastest_lap_fade_seconds": 0.3,
       "fastest_lap_always_visible": false,
       "fastest_lap_scope": "all_classes",
@@ -1483,7 +1515,8 @@
         }
       },
       "sector_show_seconds": 5,
-      "sector_background_opacity": 0.92
+      "sector_background_opacity": 0.92,
+      "temperature_unit": "C"
     },
     "flags": {
       "enabled": false,
@@ -1757,7 +1790,8 @@
         "edit_border": "#FFD21F",
         "accent": "#FFD21F",
         "title": "#FFFFFF"
-      }
+      },
+      "temperature_unit": "C"
     },
     "map": {
       "enabled": false,
@@ -1884,7 +1918,8 @@
         "IC": "",
         "P2E": ""
       },
-      "map_fps": 60
+      "map_fps": 60,
+      "length_unit": "m"
     },
     "standings": {
       "enabled": false,
@@ -2025,6 +2060,8 @@
       "show_header_split": true,
       "show_position_change": true,
       "use_flag_images": true,
+      "default_flag_mode": "program",
+      "default_flag_image": "",
       "flag_provider_url": "https://flagcdn.com/40x30/{code}.png",
       "flag_cache_directory": "data/flags",
       "flag_download_timeout_seconds": 3.0,
@@ -2113,6 +2150,19 @@
       "reserve_laps": 1,
       "show_energy": true,
       "font_name": "Segoe UI",
+      "background_enabled": true,
+      "row_backgrounds": true,
+      "border_radius": 12,
+      "title_font_scale": 0.52,
+      "status_font_scale": 0.42,
+      "label_font_scale": 0.31,
+      "value_font_scale": 0.43,
+      "title_bold": true,
+      "status_bold": true,
+      "label_bold": true,
+      "value_bold": true,
+      "row_gap_scale": 1.0,
+      "accent_width_scale": 1.0,
       "colors": {
         "background": "#000000",
         "panel": "#1A1A1A",
@@ -2120,6 +2170,7 @@
         "border": "#FFFFFF",
         "accent": "#FFD21F",
         "title": "#FFFFFF",
+        "status": "#E8E8E8",
         "text": "#FFFFFF",
         "muted": "#E8E8E8",
         "good": "#00FF88",
@@ -2199,6 +2250,8 @@
       "show_position_change": true,
       "show_country_flag": true,
       "use_flag_images": true,
+      "default_flag_mode": "program",
+      "default_flag_image": "",
       "flag_provider_url": "https://flagcdn.com/40x30/{code}.png",
       "flag_cache_directory": "data/flags",
       "flag_download_timeout_seconds": 3,
@@ -2349,7 +2402,8 @@
         "edit_border": "#FFD21F",
         "blue": "#1E88E5"
       },
-      "use_class_colors": true
+      "use_class_colors": true,
+      "length_unit": "m"
     },
     "driver_panel": {
       "enabled": true,
@@ -2521,6 +2575,12 @@
       "title_font_scale": 0.52,
       "label_font_scale": 0.28,
       "value_font_scale": 0.46,
+      "position_font_scale": 0.4,
+      "title_bold": true,
+      "position_bold": true,
+      "label_bold": false,
+      "value_bold": true,
+      "row_gap_scale": 1.0,
       "colors": {
         "background": "#000000",
         "panel": "#1A1A1A",
@@ -2572,6 +2632,8 @@
           "delta_smoothing": 12,
           "history_points": 240,
           "fastest_lap_show_seconds": 5,
+          "default_flag_mode": "program",
+          "default_flag_image": "",
           "fastest_lap_fade_seconds": 0.3,
           "fastest_lap_always_visible": false,
           "fastest_lap_scope": "all_classes",
@@ -2757,7 +2819,8 @@
             }
           },
           "sector_show_seconds": 5,
-          "sector_background_opacity": 0.92
+          "sector_background_opacity": 0.92,
+          "temperature_unit": "C"
         },
         "flags": {
           "enabled": false,
@@ -3031,7 +3094,8 @@
             "edit_border": "#FFD21F",
             "accent": "#FFD21F",
             "title": "#FFFFFF"
-          }
+          },
+          "temperature_unit": "C"
         },
         "map": {
           "enabled": false,
@@ -3157,7 +3221,8 @@
             "GTE": "",
             "IC": "",
             "P2E": ""
-          }
+          },
+          "length_unit": "m"
         },
         "standings": {
           "enabled": false,
@@ -3298,6 +3363,8 @@
           "show_header_split": true,
           "show_position_change": true,
           "use_flag_images": true,
+          "default_flag_mode": "program",
+          "default_flag_image": "",
           "flag_provider_url": "https://flagcdn.com/40x30/{code}.png",
           "flag_cache_directory": "data/flags",
           "flag_download_timeout_seconds": 3.0,
@@ -3386,6 +3453,19 @@
           "reserve_laps": 1,
           "show_energy": true,
           "font_name": "Segoe UI",
+          "background_enabled": true,
+          "row_backgrounds": true,
+          "border_radius": 12,
+          "title_font_scale": 0.52,
+          "status_font_scale": 0.42,
+          "label_font_scale": 0.31,
+          "value_font_scale": 0.43,
+          "title_bold": true,
+          "status_bold": true,
+          "label_bold": true,
+          "value_bold": true,
+          "row_gap_scale": 1.0,
+          "accent_width_scale": 1.0,
           "colors": {
             "background": "#000000",
             "panel": "#1A1A1A",
@@ -3393,6 +3473,7 @@
             "border": "#FFFFFF",
             "accent": "#FFD21F",
             "title": "#FFFFFF",
+            "status": "#E8E8E8",
             "text": "#FFFFFF",
             "muted": "#E8E8E8",
             "good": "#00FF88",
@@ -3471,6 +3552,8 @@
           "show_position_change": true,
           "show_country_flag": true,
           "use_flag_images": true,
+          "default_flag_mode": "program",
+          "default_flag_image": "",
           "flag_provider_url": "https://flagcdn.com/40x30/{code}.png",
           "flag_cache_directory": "data/flags",
           "flag_download_timeout_seconds": 3,
@@ -3621,7 +3704,8 @@
             "edit_border": "#FFD21F",
             "blue": "#1E88E5"
           },
-          "use_class_colors": true
+          "use_class_colors": true,
+          "length_unit": "m"
         },
         "driver_panel": {
           "always_on_top": true,
@@ -3793,6 +3877,12 @@
           "title_font_scale": 0.52,
           "label_font_scale": 0.28,
           "value_font_scale": 0.46,
+          "position_font_scale": 0.4,
+          "title_bold": true,
+          "position_bold": true,
+          "label_bold": false,
+          "value_bold": true,
+          "row_gap_scale": 1.0,
           "colors": {
             "background": "#000000",
             "panel": "#1A1A1A",
@@ -3844,6 +3934,8 @@
           "delta_smoothing": 12,
           "history_points": 240,
           "fastest_lap_show_seconds": 5,
+          "default_flag_mode": "program",
+          "default_flag_image": "",
           "fastest_lap_fade_seconds": 0.3,
           "fastest_lap_always_visible": false,
           "fastest_lap_scope": "all_classes",
@@ -4029,7 +4121,8 @@
             }
           },
           "sector_show_seconds": 5,
-          "sector_background_opacity": 0.92
+          "sector_background_opacity": 0.92,
+          "temperature_unit": "C"
         },
         "flags": {
           "enabled": false,
@@ -4303,7 +4396,8 @@
             "edit_border": "#FFD21F",
             "accent": "#FFD21F",
             "title": "#FFFFFF"
-          }
+          },
+          "temperature_unit": "C"
         },
         "map": {
           "enabled": false,
@@ -4429,7 +4523,8 @@
             "GTE": "",
             "IC": "",
             "P2E": ""
-          }
+          },
+          "length_unit": "m"
         },
         "standings": {
           "enabled": false,
@@ -4570,6 +4665,8 @@
           "show_header_split": true,
           "show_position_change": true,
           "use_flag_images": true,
+          "default_flag_mode": "program",
+          "default_flag_image": "",
           "flag_provider_url": "https://flagcdn.com/40x30/{code}.png",
           "flag_cache_directory": "data/flags",
           "flag_download_timeout_seconds": 3.0,
@@ -4658,6 +4755,19 @@
           "reserve_laps": 1,
           "show_energy": true,
           "font_name": "Segoe UI",
+          "background_enabled": true,
+          "row_backgrounds": true,
+          "border_radius": 12,
+          "title_font_scale": 0.52,
+          "status_font_scale": 0.42,
+          "label_font_scale": 0.31,
+          "value_font_scale": 0.43,
+          "title_bold": true,
+          "status_bold": true,
+          "label_bold": true,
+          "value_bold": true,
+          "row_gap_scale": 1.0,
+          "accent_width_scale": 1.0,
           "colors": {
             "background": "#000000",
             "panel": "#1A1A1A",
@@ -4665,6 +4775,7 @@
             "border": "#FFFFFF",
             "accent": "#FFD21F",
             "title": "#FFFFFF",
+            "status": "#E8E8E8",
             "text": "#FFFFFF",
             "muted": "#E8E8E8",
             "good": "#00FF88",
@@ -4743,6 +4854,8 @@
           "show_position_change": true,
           "show_country_flag": true,
           "use_flag_images": true,
+          "default_flag_mode": "program",
+          "default_flag_image": "",
           "flag_provider_url": "https://flagcdn.com/40x30/{code}.png",
           "flag_cache_directory": "data/flags",
           "flag_download_timeout_seconds": 3,
@@ -4893,7 +5006,8 @@
             "edit_border": "#FFD21F",
             "blue": "#1E88E5"
           },
-          "use_class_colors": true
+          "use_class_colors": true,
+          "length_unit": "m"
         },
         "driver_panel": {
           "enabled": true,
@@ -5065,6 +5179,12 @@
           "title_font_scale": 0.52,
           "label_font_scale": 0.28,
           "value_font_scale": 0.46,
+          "position_font_scale": 0.4,
+          "title_bold": true,
+          "position_bold": true,
+          "label_bold": false,
+          "value_bold": true,
+          "row_gap_scale": 1.0,
           "colors": {
             "background": "#000000",
             "panel": "#1A1A1A",

@@ -68,5 +68,6 @@
     "edit_border": "#FFD21F",
     "accent": "#FFD21F",
     "title": "#FFFFFF"
-  }
+  },
+  "temperature_unit": "C"
 }

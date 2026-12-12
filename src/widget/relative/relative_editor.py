@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
 )
 from src.ui.animated_toggle import AnimatedToggle as QCheckBox
+from src.widget.base.default_flag_controls import add_default_flag_rows
 from src.widget.base.style import section_label
 from src.widget.standings.standings_editor import StandingsEditor
 
@@ -107,6 +108,7 @@ class RelativeEditor(StandingsEditor):
             check = QCheckBox(); check.setChecked(self._checked(key, default))
             check.toggled.connect(lambda value, current=key: self._set(current, value))
             form.addRow(label, check)
+        add_default_flag_rows(form, self.config, self._set, self)
         name_format = QComboBox()
         name_format.addItem("Nome completo (Romario Santos)", "full")
         name_format.addItem(

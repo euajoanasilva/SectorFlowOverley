@@ -158,7 +158,12 @@ class RadarWidget(QWidget):
         pos, size = self.config.get("position", {}), self.config.get("size", {})
         w = max(self.minimumWidth(), int(screen.width() * float(size.get("width", .12))))
         h = max(self.minimumHeight(), int(screen.height() * float(size.get("height", .21))))
-        self.setGeometry(screen.x()+int(screen.width()*float(pos.get("x", .72))), screen.y()+int(screen.height()*float(pos.get("y", .39))), w, h)
+        from src.widget.base.text_fit import clamp_geometry
+        x, y, w, h = clamp_geometry(
+            screen.x()+int(screen.width()*float(pos.get("x", .72))),
+            screen.y()+int(screen.height()*float(pos.get("y", .39))),
+            w, h, screen)
+        self.setGeometry(x, y, w, h)
 
     def set_edit_mode(self, enabled: bool) -> None:
         self.edit_mode = bool(enabled)
@@ -336,10 +341,10 @@ class RadarWidget(QWidget):
 
         if self.edit_mode:
             p.setClipping(False)
-            p.setPen(QPen(QColor(colors.get("edit_border", "#8B5CF6")), 2, Qt.PenStyle.DashLine))
+            p.setPen(QPen(QColor(colors.get("edit_border", tokens.accent)), 2, Qt.PenStyle.DashLine))
             p.setBrush(Qt.BrushStyle.NoBrush); p.drawRect(self.rect().adjusted(1,1,-2,-2))
             handle = max(10, int(min(self.width(), self.height())*.08))
-            p.fillRect(QRectF(self.width()-handle, self.height()-handle, handle, handle), QColor(colors.get("edit_border", "#8B5CF6")))
+            p.fillRect(QRectF(self.width()-handle, self.height()-handle, handle, handle), QColor(colors.get("edit_border", tokens.accent)))
 
     def _draw_overlap_indicator(
         self, p: QPainter, area: QRectF, nearest_left: float, nearest_right: float,

@@ -35,7 +35,11 @@ from PySide6.QtWidgets import (
 )
 
 from src.ui.animated_toggle import AnimatedToggle as QCheckBox
-from src.widget.base.editor_layout import build_editor_tabs
+from src.widget.base.editor_layout import (
+    build_editor_tabs,
+    fit_window_to_screen,
+    prepare_font_combo,
+)
 from src.widget.base.style import apply_editor_style, style_color_button
 from src.widget.base.config_defaults import BATTERY_COLOR_DEFAULTS, config_bool
 from src.widget.base.config_defaults import config_bool
@@ -63,7 +67,7 @@ class BatteryEditor(QDialog):
         self.setWindowTitle(
             "Editar Battery"
         )
-        self.resize(610, 800)
+        fit_window_to_screen(self, 610, 800)
 
         root = QVBoxLayout(self)
         build_editor_tabs(root, self, (
@@ -234,6 +238,15 @@ class BatteryEditor(QDialog):
             "Fonte da carga:",
             source,
         )
+
+        temp_unit = QComboBox()
+        for label, code in (("Celsius", "C"), ("Kelvin", "K"), ("Fahrenheit", "F")):
+            temp_unit.addItem(label, code)
+        temp_unit.setCurrentIndex(max(0, temp_unit.findData(
+            str(self.config.get("temperature_unit", "C")).upper())))
+        temp_unit.currentIndexChanged.connect(
+            lambda: self._set("temperature_unit", temp_unit.currentData()))
+        form.addRow("Unidade de temperatura:", temp_unit)
 
         self.content_layout.addWidget(
             group
@@ -522,13 +535,9 @@ class BatteryEditor(QDialog):
         font_name.addItems(
             QFontDatabase.families()
         )
-        font_name.setCurrentText(
-            str(
-                self.config.get(
-                    "font_name",
-                    "Segoe UI",
-                )
-            )
+        prepare_font_combo(
+            font_name,
+            self.config.get("font_name", "Segoe UI"),
         )
         font_name.currentTextChanged.connect(
             lambda value:

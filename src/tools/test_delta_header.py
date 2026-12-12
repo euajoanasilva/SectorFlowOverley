@@ -326,9 +326,13 @@ class FastestPositionLayoutTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         self.assertIn("f\"P{class_position} {class_name}\"", renderer)
         # Uma fonte comum, no tamanho normal do nome/tempo, usada
-        # nos tres textos; nada de fonte menor para a posicao.
+        # nos tres textos; nada de fonte menor para a posicao. O
+        # ultimo degrau encolhe essa fonte comum pelo mesmo fator
+        # (fastest_strip_font_factor), nunca so a da posicao.
+        self.assertIn("common_size = inner.height() * 0.52", renderer)
+        self.assertIn("fastest_strip_font_factor(", renderer)
         self.assertIn(
-            "common_font = self._font(config, inner.height() * 0.52, True)",
+            "common_font = self._font(config, common_size, True)",
             renderer,
         )
         self.assertGreaterEqual(renderer.count("painter.setFont(common_font)"), 3)

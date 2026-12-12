@@ -24,7 +24,11 @@ from PySide6.QtWidgets import (
 )
 
 from src.ui.animated_toggle import AnimatedToggle as QCheckBox
-from src.widget.base.editor_layout import build_editor_tabs
+from src.widget.base.default_flag_controls import add_default_flag_rows
+from src.widget.base.editor_layout import (
+    build_editor_tabs,
+    fit_window_to_screen,
+)
 from src.widget.delta.delta_animation import config_bool
 from src.widget.base.config_defaults import (
     DELTA_COLOR_DEFAULTS,
@@ -61,7 +65,7 @@ class DeltaEditor(QDialog):
         self.setWindowTitle(
             "Editar Delta V2.2"
         )
-        self.resize(590, 830)
+        fit_window_to_screen(self, 590, 830)
         self.config = deepcopy(config)
         self._color_buttons: dict[
             str,
@@ -147,6 +151,19 @@ class DeltaEditor(QDialog):
                 )
             )
             layout.addWidget(check)
+
+        temp_row = QHBoxLayout()
+        temp_label = QLabel("Unidade de temperatura:")
+        temp_unit = QComboBox()
+        for label, code in (("Celsius", "C"), ("Kelvin", "K"), ("Fahrenheit", "F")):
+            temp_unit.addItem(label, code)
+        temp_unit.setCurrentIndex(max(0, temp_unit.findData(
+            str(self.config.get("temperature_unit", "C")).upper())))
+        temp_unit.currentIndexChanged.connect(
+            lambda: self._set_root("temperature_unit", temp_unit.currentData()))
+        temp_row.addWidget(temp_label)
+        temp_row.addWidget(temp_unit, 1)
+        layout.addLayout(temp_row)
 
         self.content_layout.addWidget(group)
 
@@ -299,6 +316,7 @@ class DeltaEditor(QDialog):
             "Mostrar logo do fabricante:",
             show_logo,
         )
+        add_default_flag_rows(form, self.config, self._set_root, self)
 
         self.content_layout.addWidget(group)
 
@@ -781,21 +799,31 @@ class DeltaEditor(QDialog):
             )
         )
 
-        def _background_mode_changed(_index: int) -> None:
-            mode = str(background_mode.currentData() or "sections")
-            grouped = mode == "group"
+        def _apply_grouped(grouped: bool) -> None:
             background_enabled.setEnabled(grouped)
             background_opacity.setEnabled(grouped)
+            # Fundo geral/Borda so desenham no painel agrupado:
+            # fora dele eram botoes mortos no modo sections.
+            for color_key in ("background", "border"):
+                button = self._color_buttons.get(color_key)
+                if button is not None:
+                    button.setEnabled(grouped)
+                    button.setToolTip(
+                        "" if grouped else
+                        "Só vale no modo Agrupado (painel único).")
+
+        def _background_mode_changed(_index: int) -> None:
+            mode = str(background_mode.currentData() or "sections")
+            _apply_grouped(mode == "group")
             self._set_root("background_mode", mode)
 
         grouped = delta_background_mode(self.config) == "group"
-        background_enabled.setEnabled(grouped)
-        background_opacity.setEnabled(grouped)
+        _apply_grouped(grouped)
         background_mode.currentIndexChanged.connect(
             _background_mode_changed
         )
 
- 
+
         form.addRow("Fonte:", font)
         form.addRow(
             "Opacidade geral:",
@@ -810,19 +838,19 @@ class DeltaEditor(QDialog):
             "Fundo agrupado:",
             background_enabled,
         )
- 
+
 
         for key, label in (
             ("text", "Texto"),
             ("muted", "Texto secundário"),
             ("background", "Fundo geral"),
- 
+
             ("header_accent", "Destaque e filete do cabeçalho"),
             ("header_label", "Texto pequeno dos rótulos"),
             ("header_value", "Valores dos blocos"),
- 
+
             ("header_limit_danger", "Cor ao atingir limite de pista"),
- 
+
             ("grid", "Grade do histórico"),
             ("gain", "Ganho / lado direito"),
             ("loss", "Perda / lado esquerdo"),
@@ -858,6 +886,7 @@ class DeltaEditor(QDialog):
             self._color_buttons[key] = (
                 button
             )
+        _apply_grouped(grouped)
 
         self.content_layout.addWidget(group)
         self._build_independent_section_styles()

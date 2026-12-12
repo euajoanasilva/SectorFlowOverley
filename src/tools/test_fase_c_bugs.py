@@ -228,7 +228,8 @@ class ProfileSwitchTests(unittest.TestCase):
         )[0]
         self.assertNotIn("self.close_all()", switch)
         self.assertIn("apply_theme_to_widgets", switch)
-        self.assertIn("explicit=True", switch)
+        # Trocar de perfil nao apaga manual do destino: conservador.
+        self.assertIn("explicit=False", switch)
         self.assertIn("update_widget_config", switch)
         self.assertIn("theme_changed.emit(self.theme_id)", switch)
         menu_source = _source("src/ui/main_menu_window.py")
@@ -252,7 +253,10 @@ class ProfileSwitchTests(unittest.TestCase):
         ]:
             for widget_id, config in section.items():
                 config["enabled"] = widget_id == "delta"
-            section["delta"].setdefault("colors", {})["background"] = "#654321"
+            section["delta"].setdefault("colors", {})["background"] = "#000000"
+        # Manual generica no perfil de origem: trocar nao pode apagar.
+        factory["profiles"]["standard"]["widgets"]["delta"]["colors"]["background"] = "#654321"
+        factory["widgets"]["delta"]["colors"]["background"] = "#654321"
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "widgets.json"
             path.write_text(json.dumps(factory), encoding="utf-8")
@@ -284,11 +288,12 @@ class ProfileSwitchTests(unittest.TestCase):
             )
             self.assertEqual(manager.theme_id, "broadcast")
             self.assertEqual(manager.active_profile_id, "engineer")
-            # Voltar tambem nao zera nem volta a cor antiga.
+            # Voltar preserva a cor manual generica do destino
+            # (antes a aplicacao explicita apagava).
             manager.switch_profile("standard")
             self.assertIs(manager.widgets["delta"], fake)
             self.assertEqual(fake.history, [1.0, 2.0, 3.0])
-            self.assertEqual(fake.config["colors"]["background"], expected)
+            self.assertEqual(fake.config["colors"]["background"], "#654321")
 
 
 class InstallerTests(unittest.TestCase):

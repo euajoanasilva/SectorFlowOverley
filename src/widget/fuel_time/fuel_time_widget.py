@@ -17,6 +17,14 @@ from src.widget.base.style import (
 from .fuel_time_tracker import FuelTimeData, FuelTimeTracker
 from src.i18n import tr
 from src.widget.base.config_defaults import config_bool
+from src.widget.base.text_fit import (
+    clamp_geometry,
+    fitted_font,
+    header_layout,
+    measure_text_width,
+    minimum_height_for_rows,
+    row_height_for,
+)
 
 class FuelTimeWidget(QWidget):
     geometry_changed=Signal(str,float,float,float,float); selected=Signal(str)
@@ -25,10 +33,24 @@ class FuelTimeWidget(QWidget):
         self._dragging=self._resizing=False; self._drag_offset=QPoint(); self._start_global=QPoint(); self._start_size=self.size()
         self.setWindowTitle("Sector Flow Drive - Fuel Time"); self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground,True); self.setMouseTracking(True); self.setMinimumSize(300,145); self.update_config(config)
     def update_from_session(self,session:Any)->None: self.data=self.tracker.update(session); self.update()
-    def update_config(self,config:dict[str,Any])->None: self.config=config; self.tracker.update_config(config); self.setWindowOpacity(max(.1,min(1.0,float(config.get("opacity",1.0))))); self.update()
+    def update_config(self,config:dict[str,Any])->None:
+        self.config=config; self.tracker.update_config(config); self.setWindowOpacity(max(.1,min(1.0,float(config.get("opacity",1.0)))))
+        # Altura minima dinamica: com a linha de energia (6 linhas) a
+        # ultima linha era cortada na altura minima padrao.
+        rows = 5 + (1 if config_bool(config.get("show_energy", True), True) else 0)
+        self.setMinimumHeight(minimum_height_for_rows(
+            rows, title_height=24, row_height=18, gap=3, margins=14))
+        self.update()
     def apply_normalized_geometry(self,screen)->None:
         pos,size=self.config.get("position",{}),self.config.get("size",{})
-        self.setGeometry(screen.x()+int(screen.width()*float(pos.get("x",.35))),screen.y()+int(screen.height()*float(pos.get("y",.72))),max(self.minimumWidth(),int(screen.width()*float(size.get("width",.30)))),max(self.minimumHeight(),int(screen.height()*float(size.get("height",.16)))))
+        self.setGeometry(*clamp_geometry(
+            screen.x()+screen.width()*float(pos.get("x",.35)),
+            screen.y()+screen.height()*float(pos.get("y",.72)),
+            max(self.minimumWidth(),screen.width()*float(size.get("width",.30))),
+            max(self.minimumHeight(),screen.height()*float(size.get("height",.16))),
+            screen.x(),screen.y(),screen.width(),screen.height(),
+            minimum_width=self.minimumWidth(),
+            minimum_height=self.minimumHeight()))
     def set_edit_mode(self,enabled:bool)->None: self.edit_mode=enabled; self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents,not enabled); self.update()
     @staticmethod
     def _v(value:float|None,suffix:str="",decimals:int=1)->str: return "--" if value is None else f"{value:.{decimals}f}{suffix}"
@@ -59,10 +81,12 @@ class FuelTimeWidget(QWidget):
 
         # Moldura da base: raio/borda do tema e fundo com piso de
         # opacidade (este widget não tem chave para desligar o fundo).
-        draw_panel(
-            painter, QRectF(1, 1, self.width() - 2, self.height() - 2), tokens,
-            fill=background.name(QColor.NameFormat.HexArgb),
-        )
+        if config_bool(self.config.get("background_enabled", True), True):
+            draw_panel(
+                painter, QRectF(1, 1, self.width() - 2, self.height() - 2), tokens,
+                fill=background.name(QColor.NameFormat.HexArgb),
+                radius=float(self.config.get("border_radius", tokens.border_radius)),
+            )
 
         margin = max(int(SPACING_SM), int(min(self.width(), self.height()) * 0.045))
         area = self.rect().adjusted(margin, margin, -margin, -margin)
@@ -70,28 +94,40 @@ class FuelTimeWidget(QWidget):
         font = painter.font()
         font.setFamily(str(self.config.get("font_name", tokens.font_family)))
         apply_tabular_numbers(font)
-        font.setBold(True)
-        font.setPixelSize(max(11, int(title_height * 0.52)))
-        painter.setFont(font)
+        # Cabecalho medido no texto/fonte reais, repartido
+        # proporcionalmente com fator comum: as fracoes fixas
+        # 0.55/0.45 cortavam titulo/status em fonte mais larga.
+        status = f"{self.data.sample_count}/{int(self.config.get('average_laps', 5))} VOLTAS"
+        title_size = max(1, int(title_height * float(self.config.get("title_font_scale", 0.52))))
+        status_size = max(1, int(title_height * float(self.config.get("status_font_scale", 0.42))))
+        font.setBold(config_bool(self.config.get("title_bold", True), True))
+        font.setPixelSize(title_size)
+        title_need = measure_text_width(font, "FUEL TIME")
+        font.setBold(config_bool(self.config.get("status_bold", True), True))
+        font.setPixelSize(status_size)
+        status_need = measure_text_width(font, "88/88 VOLTAS")
+        widths, factor = header_layout(
+            [title_need, status_need], area.width() - 8, gap=8.0)
+        font.setBold(config_bool(self.config.get("title_bold", True), True))
+        font.setPixelSize(max(1, round(title_size * factor)))
+        painter.setFont(fitted_font(font, "FUEL TIME", widths[0], title_height))
         painter.setPen(QColor(colors.get("title", tokens.text)))
         draw_text_legible(painter,
-            QRectF(area.left() + 4, area.top(), area.width() * 0.55, title_height),
+            QRectF(area.left() + 4, area.top(), widths[0], title_height),
             Qt.AlignmentFlag.AlignVCenter,
             "FUEL TIME",
         )
-
-        status = f"{self.data.sample_count}/{int(self.config.get('average_laps', 5))} VOLTAS"
-        font.setPixelSize(max(8, int(title_height * 0.42)))
-        font.setBold(True)
-        painter.setFont(font)
-        painter.setPen(muted)
+        font.setBold(config_bool(self.config.get("status_bold", True), True))
+        font.setPixelSize(max(1, round(status_size * factor)))
+        painter.setFont(fitted_font(font, status, widths[1], title_height))
+        painter.setPen(QColor(colors.get("status", muted.name())))
         draw_text_legible(painter,
-            QRectF(area.left() + area.width() * 0.55, area.top(), area.width() * 0.45 - 4, title_height),
+            QRectF(area.right() - 4 - widths[1], area.top(), widths[1], title_height),
             Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
             status,
         )
 
-        accent_width = max(1.0, title_height * 0.07)
+        accent_width = max(1.0, title_height * 0.07 * float(self.config.get("accent_width_scale", 1.0)))
         painter.setPen(QPen(QColor(0, 0, 0, 170), accent_width + 2.0))
         painter.drawLine(area.left(), area.top() + title_height, area.right(), area.top() + title_height)
         painter.setPen(QPen(accent, accent_width))
@@ -115,9 +151,11 @@ class FuelTimeWidget(QWidget):
                 )
             )
 
-        gap = max(3.0, area.width() * 0.008)
+        gap = max(3.0, area.width() * 0.008) * float(self.config.get("row_gap_scale", 1.0))
         y = area.top() + title_height + gap
-        row_height = max(18, (area.bottom() - y - gap * (len(rows) - 1)) / max(1, len(rows)))
+        # Sem piso de 18px: o piso cortava a ultima linha quando a
+        # altura nao comportava 6 linhas nesse tamanho.
+        row_height = row_height_for(area.bottom() - y, len(rows), gap)
         half_width = (area.width() - gap) / 2
 
         for left_label, left_value, right_label, right_value in rows:
@@ -126,10 +164,11 @@ class FuelTimeWidget(QWidget):
                 (area.left() + half_width + gap, right_label, right_value),
             ):
                 box = QRectF(x, y, half_width, row_height)
-                painter.setPen(QPen(panel_border, 1))
-                painter.setBrush(panel)
-                cell_radius = min(BADGE_RADIUS, box.height() / 2.0)
-                painter.drawRoundedRect(box, cell_radius, cell_radius)
+                if config_bool(self.config.get("row_backgrounds", True), True):
+                    painter.setPen(QPen(panel_border, 1))
+                    painter.setBrush(panel)
+                    cell_radius = min(BADGE_RADIUS, box.height() / 2.0)
+                    painter.drawRoundedRect(box, cell_radius, cell_radius)
 
                 marker = QRectF(
                     box.left() + 1, box.top() + 4,
@@ -139,19 +178,35 @@ class FuelTimeWidget(QWidget):
                 painter.setBrush(accent)
                 painter.drawRoundedRect(marker, 1, 1)
 
-                font.setPixelSize(max(7, int(row_height * 0.31)))
-                font.setBold(True)
-                painter.setFont(font)
+                # Rotulo/valor medidos na fonte real e repartidos
+                # proporcionalmente com fator comum (fracao fixa
+                # cortava rotulo longo/valor largo em outra fonte).
+                label_size = max(1, int(row_height * float(self.config.get("label_font_scale", 0.31))))
+                value_size = max(1, int(row_height * float(self.config.get("value_font_scale", 0.43))))
+                font.setBold(config_bool(self.config.get("label_bold", True), True))
+                font.setPixelSize(label_size)
+                label_need = measure_text_width(font, label)
+                font.setBold(config_bool(self.config.get("value_bold", True), True))
+                font.setPixelSize(value_size)
+                value_need = measure_text_width(font, value)
+                pad = max(5.0, row_height * 0.18)
+                cell_widths, cell_factor = header_layout(
+                    [label_need, value_need],
+                    max(2.0, box.width() - 2 * pad), gap=6.0)
+                font.setBold(config_bool(self.config.get("label_bold", True), True))
+                font.setPixelSize(max(1, round(label_size * cell_factor)))
+                painter.setFont(fitted_font(
+                    font, label, cell_widths[0], row_height))
                 painter.setPen(muted)
                 draw_text_legible(painter,
-                    box.adjusted(max(7, row_height * 0.18), 0, -box.width() * 0.46, 0),
+                    QRectF(box.left() + pad, box.top(),
+                           cell_widths[0], row_height),
                     Qt.AlignmentFlag.AlignVCenter,
                     label,
                 )
-
-                font.setPixelSize(max(9, int(row_height * 0.43)))
-                font.setBold(True)
-                painter.setFont(font)
+                font.setBold(config_bool(self.config.get("value_bold", True), True))
+                font.setPixelSize(max(1, round(value_size * cell_factor)))
+                painter.setFont(fitted_font(font, value, cell_widths[1], row_height))
                 value_color = text
                 if label == "PIT EM" and data.pit_in_laps is not None:
                     # Pit iminente na cor de alerta já configurada; a
@@ -169,21 +224,14 @@ class FuelTimeWidget(QWidget):
                     if numeric is not None and numeric < 0:
                         value_color = QColor(colors.get("warning", "#FF5E6B"))
                 painter.setPen(value_color)
-                # "PIT EM 3.2 v · energia" é mais longo que os outros
-                # valores: usa a largura que o rótulo curto libera e
-                # reduz a fonte até caber, sem cortar o fator limitante.
-                value_left = 0.34 if label == "PIT EM" else 0.50
-                value_rect = box.adjusted(
-                    box.width() * value_left, 0,
-                    -max(5, row_height * 0.18), 0,
-                )
-                while (
-                    font.pixelSize() > 7
-                    and QFontMetrics(font).horizontalAdvance(value)
-                    > value_rect.width()
-                ):
-                    font.setPixelSize(font.pixelSize() - 1)
-                painter.setFont(font)
+                # Valor na celula medida (o "PIT EM 3.2 v · energia"
+                # longo ja entra na necessidade medida) e fonte
+                # encolhida sem piso ate caber, sem cortar o fator.
+                value_rect = QRectF(
+                    box.right() - pad - cell_widths[1], box.top(),
+                    cell_widths[1], row_height)
+                painter.setFont(fitted_font(
+                    font, value, value_rect.width(), row_height))
                 draw_text_legible(painter,
                     value_rect,
                     Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
@@ -192,7 +240,7 @@ class FuelTimeWidget(QWidget):
             y += row_height + gap
 
         if self.edit_mode:
-            edit_border = QColor(colors.get("edit_border", "#8B4DFF"))
+            edit_border = QColor(colors.get("edit_border", tokens.accent))
             painter.setPen(QPen(edit_border, 2, Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(self.rect().adjusted(1, 1, -2, -2))
