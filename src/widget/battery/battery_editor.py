@@ -64,6 +64,7 @@ class BatteryEditor(QDialog):
             QPushButton,
         ] = {}
         self._toggles: dict[str, QCheckBox] = {}
+        self._toggle_controls: dict[str, list[QCheckBox]] = {}
 
         self.setWindowTitle(
             "Editar Battery"
@@ -104,7 +105,8 @@ class BatteryEditor(QDialog):
         check.setChecked(config_bool(self.config.get(key, default), default))
         check.toggled.connect(lambda value, current=key: self._set(current, value))
         form.addRow(label, check)
-        self._toggles[key] = check
+        self._toggles.setdefault(key, check)
+        self._toggle_controls.setdefault(key, []).append(check)
         return check
 
     def _group(self, title, options):
@@ -150,6 +152,10 @@ class BatteryEditor(QDialog):
         model.currentIndexChanged.connect(
             lambda: self._set_model(model.currentData()))
         form.addRow("Modelo de exibição:", model)
+        # Mesmo interruptor da aba Aparencia, aqui do lado do
+        # modelo: desligar deixa so a bateria e a porcentagem,
+        # transparente, sem a caixa preta ao redor.
+        self._toggle(form, "background_enabled", "Fundo do widget:", True)
         self._toggle(form, "show_section_titles",
                      "Títulos das seções:", True)
 
@@ -598,8 +604,7 @@ class BatteryEditor(QDialog):
                         "show_motor_power", "show_regen_kw",
                         "show_motor_temperature"):
                 self.config[key] = True
-                toggle = self._toggles.get(key)
-                if toggle is not None:
+                for toggle in self._toggle_controls.get(key, []):
                     toggle.blockSignals(True)
                     toggle.setChecked(True)
                     toggle.blockSignals(False)
@@ -611,6 +616,13 @@ class BatteryEditor(QDialog):
         value: Any,
     ) -> None:
         self.config[key] = value
+        # Interruptor repetido em duas abas (fundo do widget):
+        # os dois mostram sempre o mesmo estado.
+        for toggle in self._toggle_controls.get(key, []):
+            if toggle.isChecked() != bool(value):
+                toggle.blockSignals(True)
+                toggle.setChecked(bool(value))
+                toggle.blockSignals(False)
         self._emit()
 
     def _emit(self) -> None:

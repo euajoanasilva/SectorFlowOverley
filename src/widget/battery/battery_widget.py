@@ -724,6 +724,7 @@ class BatteryWidget(QWidget):
             Qt.WidgetAttribute.WA_TranslucentBackground,
             True,
         )
+        self.setAutoFillBackground(False)
         self.setMinimumWidth(290)
         self.setSizePolicy(
             QSizePolicy.Policy.Preferred,
@@ -744,6 +745,7 @@ class BatteryWidget(QWidget):
         self.main_frame.setObjectName(
             "BatteryMainFrame"
         )
+        self.main_frame.setAutoFillBackground(False)
         self.main_layout = QHBoxLayout(
             self.main_frame
         )
@@ -762,6 +764,7 @@ class BatteryWidget(QWidget):
         self.info_frame.setObjectName(
             "BatteryInfoFrame"
         )
+        self.info_frame.setAutoFillBackground(False)
         self.info_layout = QVBoxLayout(
             self.info_frame
         )
@@ -855,6 +858,26 @@ class BatteryWidget(QWidget):
 
         self.apply_config()
         self._render()
+
+    def _background_enabled(self) -> bool:
+        # Config antiga pode nao ter a chave (nasce ligada, como
+        # antes) ou guardar "false"/0/"off" como texto/numero.
+        return config_bool(
+            self.config.get("background_enabled", True), True)
+
+    def _panel_background_enabled(self) -> bool:
+        return config_bool(
+            self.config.get("panel_background_enabled", True), True)
+
+    def _outer_margin(self, scale: float) -> int:
+        # So bateria + porcentagem, sem fundo: a janela abraca o
+        # desenho (margem minima p/ borda de edicao/sombra do
+        # texto), sem a caixa transparente larga ao redor. Continua
+        # arrastavel/redimensionavel no modo edicao.
+        if getattr(self, "_compact_mode", False) and not (
+                self._background_enabled()):
+            return max(2, round(2 * scale))
+        return max(4, round(12 * scale))
 
     def apply_config(self) -> None:
         self.tracker.update_config(
@@ -1371,10 +1394,7 @@ class BatteryWidget(QWidget):
         if need > self.width() and need > 0:
             self._responsive_scale *= self.width() / need
         s = self._responsive_scale
-        margin = max(
-            4,
-            round(12 * s),
-        )
+        margin = self._outer_margin(s)
         gap = max(
             2,
             round(6 * s),
@@ -1505,7 +1525,7 @@ class BatteryWidget(QWidget):
             "secondary": (font_for(0.55), font_for(0.90)),
             "detail": (font_for(0.52), font_for(0.80)),
         }
-        margin = max(1.0, round(12 * scale))
+        margin = float(self._outer_margin(scale))
         gap = max(1.0, round(6 * scale))
         card_margin = max(1.0, round(4 * scale))
         gauge_width = max(1.0, float(
@@ -1577,12 +1597,15 @@ class BatteryWidget(QWidget):
             legible_panel_opacity(
                 self.config.get("panel_opacity", 0.94)),
         )
-        background_enabled = config_bool(
-            self.config.get("background_enabled", True), True)
-        panel_enabled = config_bool(
-            self.config.get("panel_background_enabled", True), True)
+        background_enabled = self._background_enabled()
+        panel_enabled = self._panel_background_enabled()
         if not background_enabled:
             background = "transparent"
+            if getattr(self, "_compact_mode", False):
+                # So bateria + porcentagem: nenhum painel/cartao
+                # pode repintar uma caixa atras do desenho.
+                panel = "transparent"
+                panel_enabled = False
         if not panel_enabled:
             panel = "transparent"
         border = colors.get(
