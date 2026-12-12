@@ -94,6 +94,17 @@ def safe_int(value: Any, default: int = 0) -> int:
         return default
 
 
+def brake_temp_celsius(raw_kelvin: Any) -> float:
+    """mBrakeTemp chega em Kelvin, apesar do comentario do vendor.
+
+    Prova no print da Joana (2026-12-12): HUD do jogo 88.2/87.4 C
+    nos freios dianteiros enquanto o overlay mostrava 361/361, ou
+    seja, o valor bruto sem converter. Sem dado (0) continua 0.
+    """
+    kelvin = safe_float(raw_kelvin)
+    return kelvin - 273.15 if kelvin > 100.0 else 0.0
+
+
 def positive_difference(total: float, previous: float) -> float:
     if total <= 0 or previous < 0:
         return 0.0
@@ -685,7 +696,7 @@ class LMUAdapter:
                 WheelData(
                     pressure_kpa=safe_float(wheel.mPressure),
                     wear=safe_float(wheel.mWear),
-                    brake_temp_c=safe_float(wheel.mBrakeTemp),
+                    brake_temp_c=brake_temp_celsius(wheel.mBrakeTemp),
                     surface_left_c=(
                         safe_float(temps[0]) - 273.15
                         if safe_float(temps[0]) > 100.0
