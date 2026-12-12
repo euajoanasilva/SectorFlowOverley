@@ -214,7 +214,7 @@ class VisibleUiTranslationTests(unittest.TestCase):
             tr("Ver atualizações do SectorFlow"),
         )
         self.assertEqual(window.releases_button.text(), tr("Atualizações"))
-        self.assertEqual(window.DISCORD_URL, "https://discord.gg/pVShUkfbtN")
+        self.assertEqual(window.DISCORD_URL, "https://discord.gg/A6ekfH7GBr")
         self.assertEqual(
             window.RELEASES_URL,
             "https://github.com/RomarioSantos-Oficial/SectorFlowOverley/releases",

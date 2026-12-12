@@ -64,7 +64,7 @@ from src.widget.base.config_defaults import config_bool
 
 
 class MainMenuWindow(QMainWindow):
-    DISCORD_URL = "https://discord.gg/pVShUkfbtN"
+    DISCORD_URL = "https://discord.gg/A6ekfH7GBr"
     RELEASES_URL = "https://github.com/RomarioSantos-Oficial/SectorFlowOverley/releases"
 
     @property
