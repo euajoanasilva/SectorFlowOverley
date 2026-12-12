@@ -86,6 +86,7 @@ class BatteryGauge(QWidget):
             str,
         ] = {}
         self.scale = 1.0
+        self.config: dict[str, Any] = {}
         self.setSizePolicy(
             QSizePolicy.Policy.Fixed,
             QSizePolicy.Policy.Fixed,
@@ -120,6 +121,7 @@ class BatteryGauge(QWidget):
                 95.0,
             )
         )
+        self.config = config
         self.colors = dict(
             config.get(
                 "colors",
@@ -259,14 +261,18 @@ class BatteryGauge(QWidget):
                 3.0 * s,
             ),
         )
-        radius = max(
-            3.0,
-            7.0 * s,
-        )
-        border_width = max(
-            1.0,
-            2.0 * s,
-        )
+        # Contorno no estilo das referencias: grosso, cantos bem
+        # arredondados e terminal centrado; espessura/raio ajustaveis.
+        try:
+            outline = float(self.config.get("gauge_border_width", 3) or 3)
+        except (TypeError, ValueError):
+            outline = 3.0
+        try:
+            corner = float(self.config.get("gauge_corner_radius", 10) or 10)
+        except (TypeError, ValueError):
+            corner = 10.0
+        radius = max(2.0, min(corner * s, body_w / 2.0, body_h / 2.0))
+        border_width = max(1.0, outline * s)
 
         body_rect = QRectF(body_x, body_y, body_w, body_h)
         # Interior do medidor com piso de opacidade (trilho uniforme da
@@ -373,7 +379,7 @@ class BatteryGauge(QWidget):
         font.setPixelSize(
             max(
                 1,
-                round(18 * s),
+                round((26 if str(self.config.get('display_model','custom'))=='percent' else 18) * s),
             )
         )
         font = apply_tabular_numbers(font)
@@ -944,6 +950,32 @@ class BatteryWidget(QWidget):
                 config_bool(self.config.get(option, default), default)
             )
 
+        model = str(self.config.get("display_model", "custom"))
+        if model == "percent":
+            for card in (self.this_card, self.last_card, self.delta_card,
+                         self.drain_card, self.regen_card,
+                         self.projected_card, self.laps_card,
+                         *(c for c, _, _ in detail_options)):
+                card.setVisible(False)
+            self.comparison_bar.setVisible(False)
+        elif model == "kw_arrow":
+            for card in (self.this_card, self.last_card, self.drain_card,
+                         self.regen_card, self.projected_card,
+                         self.laps_card, self.motor_temp_card,
+                         self.virtual_energy_card, self.lap_progress_card):
+                card.setVisible(False)
+            self.delta_card.setVisible(True)
+            self.motor_power_card.setVisible(True)
+            self.regen_kw_card.setVisible(True)
+            self.comparison_bar.setVisible(False)
+        elif model == "full":
+            for card in (self.this_card, self.last_card, self.delta_card,
+                         self.drain_card, self.regen_card,
+                         self.projected_card, self.laps_card,
+                         self.motor_power_card, self.regen_kw_card,
+                         self.motor_temp_card):
+                card.setVisible(True)
+            self.comparison_bar.setVisible(True)
         optional_widgets = (
             self.comparison_bar,
             self.this_card,
@@ -1152,10 +1184,18 @@ class BatteryWidget(QWidget):
                     "#EF4444",
                 )
             )
-            self.delta_card.set_value(
-                f"{delta:+.2f}%",
-                delta_color,
-            )
+            value = f"{delta:+.2f}%"
+            if config_bool(self.config.get("show_delta_arrow", True), True):
+                arrow = "\u25b2" if delta > 0 else "\u25bc" if delta < 0 else "\u25ac"
+                arrow_color = colors.get(
+                    "delta_arrow_up" if delta > 0 else "delta_arrow_down",
+                    delta_color,
+                )
+                span = f'<span style="color:{arrow_color}">{arrow}</span>'
+                value = (f"{value} {span}" if str(self.config.get(
+                    "delta_arrow_position", "before")) == "after"
+                    else f"{span} {value}")
+            self.delta_card.set_value(value, delta_color)
 
         self.drain_card.set_value(
             f"{data.current.drain_pct:.2f}%"
@@ -1420,9 +1460,13 @@ class BatteryWidget(QWidget):
             return 2 * margin + gauge_width
 
         def card_need(card) -> float:
-            value = _re.sub(r"\d", "8", card.value_label.text() or "--")
+            plain = _re.sub(r"<[^>]+>", "", card.value_label.text() or "--")
+            value = _re.sub(r"\d", "8", plain)
             if len(value) < 6:
                 value = "-88.88%"
+            if card is self.delta_card and config_bool(
+                    self.config.get("show_delta_arrow", True), True):
+                value = "\u25b2 " + value
             return max(
                 measure_text_width(small_font, card.title_label.text()),
                 measure_text_width(value_font, value),
@@ -1477,6 +1521,14 @@ class BatteryWidget(QWidget):
             legible_panel_opacity(
                 self.config.get("panel_opacity", 0.94)),
         )
+        background_enabled = config_bool(
+            self.config.get("background_enabled", True), True)
+        panel_enabled = config_bool(
+            self.config.get("panel_background_enabled", True), True)
+        if not background_enabled:
+            background = "transparent"
+        if not panel_enabled:
+            panel = "transparent"
         border = colors.get(
             "border",
             "#35404A",
@@ -1568,9 +1620,9 @@ class BatteryWidget(QWidget):
 
             QFrame#BatteryMainFrame {{
                 background-color: {background};
-                border: {border_width}px
-                solid {border};
-                border-top: {max(2, border_width)}px solid {accent};
+                border: {border_width if background_enabled else 0}px
+                solid {border if background_enabled else "transparent"};
+                border-top: {max(2, border_width) if background_enabled else 0}px solid {accent if background_enabled else "transparent"};
                 border-radius: {radius}px;
             }}
 
@@ -1594,8 +1646,8 @@ class BatteryWidget(QWidget):
 
             QLabel#BatteryMode {{
                 background-color: {panel};
-                border: {border_width}px
-                solid {border};
+                border: {border_width if panel_enabled else 0}px
+                solid {border if panel_enabled else "transparent"};
                 border-radius: {card_radius}px;
                 padding: {mode_padding}px;
                 font-size: {small_size}px;
@@ -1604,8 +1656,8 @@ class BatteryWidget(QWidget):
 
             QFrame#BatteryMetricCard {{
                 background-color: {panel};
-                border: {border_width}px
-                solid {border};
+                border: {border_width if panel_enabled else 0}px
+                solid {border if panel_enabled else "transparent"};
                 border-radius: {card_radius}px;
             }}
 

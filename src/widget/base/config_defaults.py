@@ -515,6 +515,8 @@ BATTERY_COLOR_DEFAULTS: dict[str, str] = {
     "regen": "#00FF88",
     "better": "#00FF88",
     "worse": "#FF3B45",
+    "delta_arrow_up": "#FF3B45",
+    "delta_arrow_down": "#00FF88",
     "mode_boost": "#A855F7",
     "mode_regen": "#00FF88",
     "mode_idle": "#E8E8E8",
