@@ -43,6 +43,7 @@ from src.widget.base.editor_layout import (
     prepare_font_combo,
 )
 from src.widget.base.style import apply_editor_style, style_color_button
+from src.widget.base.units import convert_length_m, length_to_meters, normalize_length_unit
 
 from .map_motion import (
     MAP_FPS_OPTIONS,
@@ -335,28 +336,46 @@ class MapEditor(QDialog):
                 check,
             )
 
+        # Comprimento em metros ou polegadas: a tela converte, o
+        # valor guardado continua em metros.
+        length_unit = normalize_length_unit(
+            self.config.get("length_unit", "m"))
+        unit_combo = QComboBox()
+        unit_combo.addItem("Metros", "m")
+        unit_combo.addItem("Polegadas", "in")
+        unit_combo.setCurrentIndex(
+            max(0, unit_combo.findData(length_unit)))
+        unit_combo.currentIndexChanged.connect(
+            lambda: self._set(
+                "length_unit", unit_combo.currentData()))
+        form.addRow("Unidade de comprimento:", unit_combo)
+
         sample = QDoubleSpinBox()
         sample.setRange(
-            2.0,
-            100.0,
+            convert_length_m(2.0, length_unit),
+            convert_length_m(100.0, length_unit),
         )
         sample.setSingleStep(
-            2.0
+            convert_length_m(2.0, length_unit)
         )
-        sample.setSuffix(" m")
+        sample.setDecimals(2 if length_unit == "in" else 1)
+        sample.setSuffix(" in" if length_unit == "in" else " m")
         sample.setValue(
-            float(
-                self.config.get(
-                    "mapping_sample_distance_m",
-                    18.0,
-                )
+            convert_length_m(
+                float(
+                    self.config.get(
+                        "mapping_sample_distance_m",
+                        18.0,
+                    )
+                ),
+                length_unit,
             )
         )
         sample.valueChanged.connect(
             lambda value:
             self._set(
                 "mapping_sample_distance_m",
-                value,
+                length_to_meters(value, length_unit),
             )
         )
 
@@ -406,23 +425,27 @@ class MapEditor(QDialog):
 
         lateral = QDoubleSpinBox()
         lateral.setRange(
-            5.0,
-            100.0,
+            convert_length_m(5.0, length_unit),
+            convert_length_m(100.0, length_unit),
         )
-        lateral.setSuffix(" m")
+        lateral.setDecimals(2 if length_unit == "in" else 1)
+        lateral.setSuffix(" in" if length_unit == "in" else " m")
         lateral.setValue(
-            float(
-                self.config.get(
-                    "maximum_mapping_path_lateral_m",
-                    35.0,
-                )
+            convert_length_m(
+                float(
+                    self.config.get(
+                        "maximum_mapping_path_lateral_m",
+                        35.0,
+                    )
+                ),
+                length_unit,
             )
         )
         lateral.valueChanged.connect(
             lambda value:
             self._set(
                 "maximum_mapping_path_lateral_m",
-                value,
+                length_to_meters(value, length_unit),
             )
         )
 

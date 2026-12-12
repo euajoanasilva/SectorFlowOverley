@@ -38,6 +38,11 @@ from src.widget.url.network_share import (
 from src.widget.url.url_server_widget import UrlServerWidget
 from src.widget.radar.radar_widget import RadarWidget
 from src.ui.config_migration import migrate_saved_config
+from src.widget.base.units import (
+    normalize_length_unit,
+    normalize_speed_unit,
+    normalize_temperature_unit,
+)
 from src.widget.base.config_defaults import (
     STANDINGS_DEFAULTS,
     config_bool,
@@ -970,6 +975,47 @@ class OverlayManager(QObject):
                     self._last_privacy_overlays_active,
                 )
 
+        self.save_config()
+
+    def apply_units(self, kind: str, value: str) -> None:
+        """Unidade global do menu: grava e aplica em todo o overlay.
+
+        Temperatura vale para clima, pneus/freios, cabeçalho do
+        Delta e bateria; velocidade para o painel do piloto;
+        comprimento para as distâncias dos editores de radar/mapa.
+        Cada widget continua podendo mudar a sua no próprio editor
+        depois; trocar aqui reaplica para todos de uma vez.
+        """
+        targets = {
+            "temperature": (
+                normalize_temperature_unit(value), "temperature_unit",
+                ("weather", "tires", "delta", "battery"),
+            ),
+            "speed": (
+                normalize_speed_unit(value), "speed_unit",
+                ("driver_panel",),
+            ),
+            "length": (
+                normalize_length_unit(value), "length_unit",
+                ("radar", "map"),
+            ),
+        }
+        if kind not in targets:
+            return
+        normalized, key, widget_ids = targets[kind]
+        units = self.config_data.get("units")
+        if not isinstance(units, dict):
+            units = {}
+        units[kind] = normalized
+        self.config_data["units"] = units
+        widgets = self.config_data.get("widgets", {})
+        for widget_id in widget_ids:
+            config = widgets.get(widget_id) if isinstance(widgets, dict) else None
+            if not isinstance(config, dict):
+                continue
+            updated = deepcopy(config)
+            updated[key] = normalized
+            self.update_widget_config(widget_id, updated)
         self.save_config()
 
     @property

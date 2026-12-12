@@ -180,6 +180,10 @@ class WeatherEditor(QDialog):
             "Fahrenheit",
             "F",
         )
+        unit.addItem(
+            "Kelvin",
+            "K",
+        )
         index = unit.findData(
             str(
                 self.config.get(

@@ -213,7 +213,8 @@
         }
       },
       "sector_show_seconds": 5,
-      "sector_background_opacity": 0.92
+      "sector_background_opacity": 0.92,
+      "temperature_unit": "C"
     },
     "flags": {
       "enabled": false,
@@ -487,7 +488,8 @@
         "edit_border": "#FFD21F",
         "accent": "#FFD21F",
         "title": "#FFFFFF"
-      }
+      },
+      "temperature_unit": "C"
     },
     "map": {
       "enabled": false,
@@ -614,7 +616,8 @@
         "IC": "",
         "P2E": ""
       },
-      "map_fps": 60
+      "map_fps": 60,
+      "length_unit": "m"
     },
     "standings": {
       "enabled": false,
@@ -1093,7 +1096,8 @@
         "edit_border": "#FFD21F",
         "blue": "#1E88E5"
       },
-      "use_class_colors": true
+      "use_class_colors": true,
+      "length_unit": "m"
     },
     "driver_panel": {
       "always_on_top": true,
@@ -1503,7 +1507,8 @@
         }
       },
       "sector_show_seconds": 5,
-      "sector_background_opacity": 0.92
+      "sector_background_opacity": 0.92,
+      "temperature_unit": "C"
     },
     "flags": {
       "enabled": false,
@@ -1777,7 +1782,8 @@
         "edit_border": "#FFD21F",
         "accent": "#FFD21F",
         "title": "#FFFFFF"
-      }
+      },
+      "temperature_unit": "C"
     },
     "map": {
       "enabled": false,
@@ -1904,7 +1910,8 @@
         "IC": "",
         "P2E": ""
       },
-      "map_fps": 60
+      "map_fps": 60,
+      "length_unit": "m"
     },
     "standings": {
       "enabled": false,
@@ -2383,7 +2390,8 @@
         "edit_border": "#FFD21F",
         "blue": "#1E88E5"
       },
-      "use_class_colors": true
+      "use_class_colors": true,
+      "length_unit": "m"
     },
     "driver_panel": {
       "enabled": true,
@@ -2797,7 +2805,8 @@
             }
           },
           "sector_show_seconds": 5,
-          "sector_background_opacity": 0.92
+          "sector_background_opacity": 0.92,
+          "temperature_unit": "C"
         },
         "flags": {
           "enabled": false,
@@ -3071,7 +3080,8 @@
             "edit_border": "#FFD21F",
             "accent": "#FFD21F",
             "title": "#FFFFFF"
-          }
+          },
+          "temperature_unit": "C"
         },
         "map": {
           "enabled": false,
@@ -3197,7 +3207,8 @@
             "GTE": "",
             "IC": "",
             "P2E": ""
-          }
+          },
+          "length_unit": "m"
         },
         "standings": {
           "enabled": false,
@@ -3426,19 +3437,19 @@
           "reserve_laps": 1,
           "show_energy": true,
           "font_name": "Segoe UI",
-      "background_enabled": true,
-      "row_backgrounds": true,
-      "border_radius": 12,
-      "title_font_scale": 0.52,
-      "status_font_scale": 0.42,
-      "label_font_scale": 0.31,
-      "value_font_scale": 0.43,
-      "title_bold": true,
-      "status_bold": true,
-      "label_bold": true,
-      "value_bold": true,
-      "row_gap_scale": 1.0,
-      "accent_width_scale": 1.0,
+          "background_enabled": true,
+          "row_backgrounds": true,
+          "border_radius": 12,
+          "title_font_scale": 0.52,
+          "status_font_scale": 0.42,
+          "label_font_scale": 0.31,
+          "value_font_scale": 0.43,
+          "title_bold": true,
+          "status_bold": true,
+          "label_bold": true,
+          "value_bold": true,
+          "row_gap_scale": 1.0,
+          "accent_width_scale": 1.0,
           "colors": {
             "background": "#000000",
             "panel": "#1A1A1A",
@@ -3675,7 +3686,8 @@
             "edit_border": "#FFD21F",
             "blue": "#1E88E5"
           },
-          "use_class_colors": true
+          "use_class_colors": true,
+          "length_unit": "m"
         },
         "driver_panel": {
           "always_on_top": true,
@@ -3847,12 +3859,12 @@
           "title_font_scale": 0.52,
           "label_font_scale": 0.28,
           "value_font_scale": 0.46,
-      "position_font_scale": 0.4,
-      "title_bold": true,
-      "position_bold": true,
-      "label_bold": false,
-      "value_bold": true,
-      "row_gap_scale": 1.0,
+          "position_font_scale": 0.4,
+          "title_bold": true,
+          "position_bold": true,
+          "label_bold": false,
+          "value_bold": true,
+          "row_gap_scale": 1.0,
           "colors": {
             "background": "#000000",
             "panel": "#1A1A1A",
@@ -4089,7 +4101,8 @@
             }
           },
           "sector_show_seconds": 5,
-          "sector_background_opacity": 0.92
+          "sector_background_opacity": 0.92,
+          "temperature_unit": "C"
         },
         "flags": {
           "enabled": false,
@@ -4363,7 +4376,8 @@
             "edit_border": "#FFD21F",
             "accent": "#FFD21F",
             "title": "#FFFFFF"
-          }
+          },
+          "temperature_unit": "C"
         },
         "map": {
           "enabled": false,
@@ -4489,7 +4503,8 @@
             "GTE": "",
             "IC": "",
             "P2E": ""
-          }
+          },
+          "length_unit": "m"
         },
         "standings": {
           "enabled": false,
@@ -4718,19 +4733,19 @@
           "reserve_laps": 1,
           "show_energy": true,
           "font_name": "Segoe UI",
-      "background_enabled": true,
-      "row_backgrounds": true,
-      "border_radius": 12,
-      "title_font_scale": 0.52,
-      "status_font_scale": 0.42,
-      "label_font_scale": 0.31,
-      "value_font_scale": 0.43,
-      "title_bold": true,
-      "status_bold": true,
-      "label_bold": true,
-      "value_bold": true,
-      "row_gap_scale": 1.0,
-      "accent_width_scale": 1.0,
+          "background_enabled": true,
+          "row_backgrounds": true,
+          "border_radius": 12,
+          "title_font_scale": 0.52,
+          "status_font_scale": 0.42,
+          "label_font_scale": 0.31,
+          "value_font_scale": 0.43,
+          "title_bold": true,
+          "status_bold": true,
+          "label_bold": true,
+          "value_bold": true,
+          "row_gap_scale": 1.0,
+          "accent_width_scale": 1.0,
           "colors": {
             "background": "#000000",
             "panel": "#1A1A1A",
@@ -4967,7 +4982,8 @@
             "edit_border": "#FFD21F",
             "blue": "#1E88E5"
           },
-          "use_class_colors": true
+          "use_class_colors": true,
+          "length_unit": "m"
         },
         "driver_panel": {
           "enabled": true,
@@ -5139,12 +5155,12 @@
           "title_font_scale": 0.52,
           "label_font_scale": 0.28,
           "value_font_scale": 0.46,
-      "position_font_scale": 0.4,
-      "title_bold": true,
-      "position_bold": true,
-      "label_bold": false,
-      "value_bold": true,
-      "row_gap_scale": 1.0,
+          "position_font_scale": 0.4,
+          "title_bold": true,
+          "position_bold": true,
+          "label_bold": false,
+          "value_bold": true,
+          "row_gap_scale": 1.0,
           "colors": {
             "background": "#000000",
             "panel": "#1A1A1A",

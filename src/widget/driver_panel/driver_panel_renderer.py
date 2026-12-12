@@ -26,6 +26,7 @@ from src.widget.base.style import (
 )
 from src.widget.base.config_defaults import config_bool
 from src.widget.base.text_fit import measure_text_height, measure_text_width
+from src.widget.base.units import convert_speed_kmh
 
 
 @dataclass(slots=True)
@@ -792,7 +793,7 @@ class DriverPanelRenderer:
             draw_text_legible(painter, gear_rect, Qt.AlignmentFlag.AlignCenter, gear)
 
             unit = str(config.get("speed_unit", "km/h"))
-            speed_value = data.speed_kmh * 0.621371 if unit == "mph" else data.speed_kmh
+            speed_value = convert_speed_kmh(data.speed_kmh, unit)
             speed_text = f"{speed_value:.0f}"
             speed_scale = max(0.35, min(3.0, float(config.get("speed_font_scale", 1.0))))
             speed_preferred = min(inner.height() * 0.58, speed_rect.width() * 0.45) * speed_scale
@@ -813,7 +814,7 @@ class DriverPanelRenderer:
             draw_text_legible(painter, gear_rect, Qt.AlignmentFlag.AlignCenter, gear)
 
             unit = str(config.get("speed_unit", "km/h"))
-            speed_value = data.speed_kmh * 0.621371 if unit == "mph" else data.speed_kmh
+            speed_value = convert_speed_kmh(data.speed_kmh, unit)
             speed_text = f"{speed_value:.0f}"
             speed_scale = max(0.35, min(3.0, float(config.get("speed_font_scale", 1.0))))
             speed_preferred = min(speed_rect.height() * 0.78, speed_rect.width() * 0.40) * speed_scale
@@ -941,7 +942,7 @@ class DriverPanelRenderer:
         draw_speed_inside = speed_position == "inside" or not gear_visible
         if config_bool(elements.get("speed", True), True) and draw_speed_inside:
             unit = str(config.get("speed_unit", "km/h"))
-            speed_value = data.speed_kmh * 0.621371 if unit == "mph" else data.speed_kmh
+            speed_value = convert_speed_kmh(data.speed_kmh, unit)
             speed_text = f"{speed_value:.0f}"
             speed_scale = max(0.35, min(3.0, float(config.get("speed_font_scale", 1.0))))
             speed_rect = QRectF(

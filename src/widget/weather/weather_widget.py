@@ -12,6 +12,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+
+from src.widget.base.units import convert_temperature_c, temperature_suffix
 from typing import Any
 
 from PySide6.QtCore import (
@@ -1688,15 +1690,7 @@ class WeatherWidget(QWidget):
             )
         ).upper()
 
-        if unit == "F":
-            return (
-                float(value_c)
-                * 9.0
-                / 5.0
-                + 32.0
-            )
-
-        return float(value_c)
+        return convert_temperature_c(value_c, unit)
 
     def _temperature_symbol(
         self,
@@ -1707,4 +1701,4 @@ class WeatherWidget(QWidget):
                 "C",
             )
         ).upper()
-        return "°F" if unit == "F" else "°C"
+        return temperature_suffix(unit)

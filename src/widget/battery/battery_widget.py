@@ -63,6 +63,7 @@ from src.ui.performance import (
 )
 from src.widget.base.config_defaults import config_bool
 from src.widget.base.text_fit import clamp_geometry, measure_text_width
+from src.widget.base.units import format_temperature_c
 
 
 class BatteryGauge(QWidget):
@@ -1187,7 +1188,7 @@ class BatteryWidget(QWidget):
             f"{data.regen_kw:.0f} kW"
         )
         self.motor_temp_card.set_value(
-            f"{data.motor_temp_c:.0f}°"
+            format_temperature_c(data.motor_temp_c, self.config.get("temperature_unit","C"),0,bare_degree=True)
         )
         self.virtual_energy_card.set_value(
             f"{data.virtual_energy_pct:.0f}%"

@@ -239,6 +239,15 @@ class BatteryEditor(QDialog):
             source,
         )
 
+        temp_unit = QComboBox()
+        for label, code in (("Celsius", "C"), ("Kelvin", "K"), ("Fahrenheit", "F")):
+            temp_unit.addItem(label, code)
+        temp_unit.setCurrentIndex(max(0, temp_unit.findData(
+            str(self.config.get("temperature_unit", "C")).upper())))
+        temp_unit.currentIndexChanged.connect(
+            lambda: self._set("temperature_unit", temp_unit.currentData()))
+        form.addRow("Unidade de temperatura:", temp_unit)
+
         self.content_layout.addWidget(
             group
         )

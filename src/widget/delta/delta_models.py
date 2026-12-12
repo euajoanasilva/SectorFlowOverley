@@ -123,15 +123,16 @@ def fastest_strip_color(colors: object, section_style: object = None) -> str:
     return FASTEST_LAP_PURPLE
 
 
-def format_temperature_c(value: float | None) -> str:
-    """Temperatura do cabecalho: ``20°``; sem dado (None/0) vira ``--°``."""
+def format_temperature_c(value: float | None, unit: object = "C") -> str:
+    """Temperatura do cabecalho na unidade escolhida; sem dado vira ``--°``."""
     try:
         number = float(value)  # type: ignore[arg-type]
     except (TypeError, ValueError):
         return "--°"
     if number == 0.0:
         return "--°"
-    return f"{number:.0f}°"
+    from src.widget.base.units import format_temperature_c as _fmt
+    return _fmt(number, unit, 0, bare_degree=True)
 
 
 def format_day_time(seconds: float | None) -> str:

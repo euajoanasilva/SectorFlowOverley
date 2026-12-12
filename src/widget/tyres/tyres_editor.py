@@ -476,6 +476,10 @@ class TyresEditor(QDialog):
             "Fahrenheit",
             "F",
         )
+        temperature.addItem(
+            "Kelvin",
+            "K",
+        )
         index = temperature.findData(
             str(
                 self.config.get(

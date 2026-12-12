@@ -151,6 +151,19 @@ class DeltaEditor(QDialog):
             )
             layout.addWidget(check)
 
+        temp_row = QHBoxLayout()
+        temp_label = QLabel("Unidade de temperatura:")
+        temp_unit = QComboBox()
+        for label, code in (("Celsius", "C"), ("Kelvin", "K"), ("Fahrenheit", "F")):
+            temp_unit.addItem(label, code)
+        temp_unit.setCurrentIndex(max(0, temp_unit.findData(
+            str(self.config.get("temperature_unit", "C")).upper())))
+        temp_unit.currentIndexChanged.connect(
+            lambda: self._set_root("temperature_unit", temp_unit.currentData()))
+        temp_row.addWidget(temp_label)
+        temp_row.addWidget(temp_unit, 1)
+        layout.addLayout(temp_row)
+
         self.content_layout.addWidget(group)
 
     def _build_fastest_lap(self) -> None:

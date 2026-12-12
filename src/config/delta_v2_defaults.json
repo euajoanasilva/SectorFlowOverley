@@ -209,5 +209,6 @@
     }
   },
   "sector_show_seconds": 5,
-  "sector_background_opacity": 0.92
+  "sector_background_opacity": 0.92,
+  "temperature_unit": "C"
 }

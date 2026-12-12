@@ -382,12 +382,12 @@ class DeltaRenderer:
         if self._enabled(elements, "air_temp"):
             items.append((
                 "air_temp", label_for("air_temp", "AIR"),
-                format_temperature_c(data.air_temp_c), value_color,
+                format_temperature_c(data.air_temp_c, config.get("temperature_unit", "C")), value_color,
             ))
         if self._enabled(elements, "track_temp"):
             items.append((
                 "track_temp", label_for("track_temp", "TRACK"),
-                format_temperature_c(data.track_temp_c), value_color,
+                format_temperature_c(data.track_temp_c, config.get("temperature_unit", "C")), value_color,
             ))
         if self._enabled(elements, "session_time"):
             items.append((

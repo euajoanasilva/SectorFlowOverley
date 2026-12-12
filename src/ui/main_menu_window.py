@@ -538,6 +538,40 @@ class MainMenuWindow(QMainWindow):
         )
         layout.addWidget(appearance_group)
 
+        # --- Unidades: temperatura, velocidade e comprimento -----
+        units_group, units_controls = self._toolbar_group("Unidades")
+        saved_units = self.overlay_manager.config_data.get("units", {})
+        if not isinstance(saved_units, dict):
+            saved_units = {}
+        self.unit_combos: dict[str, QComboBox] = {}
+        for kind, label, options, fallback in (
+            ("temperature", "Temperatura:",
+             (("Celsius", "C"), ("Kelvin", "K"), ("Fahrenheit", "F")), "C"),
+            ("speed", "Velocidade:",
+             (("km/h", "km/h"), ("mph", "mph")), "km/h"),
+            ("length", "Comprimento:",
+             (("Metros", "m"), ("Polegadas", "in")), "m"),
+        ):
+            combo = QComboBox()
+            for text, code in options:
+                combo.addItem(text, code)
+            combo.setCurrentIndex(max(0, combo.findData(
+                str(saved_units.get(kind, fallback)))))
+            combo.setToolTip(
+                "Unidade usada em todo o overlay. Cada widget pode "
+                "mudar a sua no próprio editor depois."
+            )
+            combo.currentIndexChanged.connect(
+                lambda _index, current=kind, field=combo:
+                self.overlay_manager.apply_units(
+                    current, str(field.currentData() or ""))
+            )
+            self.unit_combos[kind] = combo
+            units_controls.addWidget(
+                self._labeled_field(label, combo), 1
+            )
+        layout.addWidget(units_group)
+
         # --- Execução: modo edição, salvar layout, demonstração -----
         run_group, run_controls = self._toolbar_group("Execução")
         self.edit_mode_button = QPushButton("Modo edição: DESLIGADO")
