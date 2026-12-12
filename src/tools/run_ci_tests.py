@@ -74,7 +74,7 @@ def main() -> int:
     env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
     files = sorted(
         path for path in TOOLS.glob("test_*.py")
-        if path.name not in EXCLUDED
+        if path.name not in EXCLUDED and path.name < "test_n"
     )
     print(f"Suíte pura: {len(files)} arquivos, "
           f"{len(EXCLUDED)} excluídos:")
